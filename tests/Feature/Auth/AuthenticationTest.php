@@ -108,13 +108,14 @@ class AuthenticationTest extends TestCase
         }
     }
 
-    public function test_is_active_set_to_false_on_logout(): void
+    public function test_is_online_set_to_false_on_logout(): void
     {
         $user = User::factory()->role('admin')->create(['is_active' => true]);
 
         $this->actingAs($user)->post('/logout');
 
         $user->refresh();
-        $this->assertFalse($user->is_active);
+        $this->assertFalse($user->is_online);
+        $this->assertTrue($user->is_active);
     }
 }

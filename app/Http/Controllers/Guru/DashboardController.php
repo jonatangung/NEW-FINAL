@@ -28,7 +28,7 @@ class DashboardController extends Controller
         $students = Student::active()
             ->where('class_id', $kelas->id)
             ->orderBy('name')
-            ->get(['id', 'nis', 'name', 'class_id', 'face_enrolled_at']);
+            ->get(['id', 'nis', 'name', 'class_id']);
 
         $perhatian = $recap
             ->filter(fn (array $r) => $r['alpha'] >= 3 || ($r['persen'] !== null && $r['persen'] < 75))

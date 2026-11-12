@@ -98,9 +98,8 @@
 
                 $metode = '-';
                 if ($a) {
-                  if ($a->method == 'barcode') $metode = 'Wajah via QR';
-                  elseif ($a->method == 'qr_face') $metode = 'Wajah via QR';
-                  elseif ($a->method == 'barcode_face') $metode = 'Wajah via Scan Station';
+                  if ($a->method == 'qr_face') $metode = 'Wajah via QR';
+                  elseif ($a->method == 'nis_face') $metode = 'Wajah via Scan Station';
                   elseif ($a->method == 'manual') $metode = 'Manual';
                   elseif ($a->method == 'system') $metode = 'Otomatis';
                   else $metode = $a->method;

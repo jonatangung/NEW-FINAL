@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('nip')->unique();
-            $table->string('name');
+            $table->timestamps();
         });
     }
 

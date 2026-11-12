@@ -18,8 +18,7 @@
   <div class="card">
     <div class="card-body">
       <div class="alert alert-info">
-        Format kolom (baris pertama adalah header): <code>nis</code>, <code>name</code>, <code>class_name</code>, <code>barcode_value</code>.
-        Kolom <code>barcode_value</code> boleh kosong (otomatis <code>SISWA-&lt;nis&gt;</code>).
+        Format kolom (baris pertama adalah header): <code>nis</code>, <code>name</code>, <code>class_name</code>.
         Nilai <code>class_name</code> harus sama persis dengan nama kelas yang sudah ada.
         Baris dengan NIS yang sudah ada akan diperbarui (upsert).
         <div class="mt-2">

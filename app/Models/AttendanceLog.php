@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['student_id', 'barcode_input', 'result', 'face_score', 'device_info', 'created_at'])]
+#[Fillable(['student_id', 'scan_input', 'result', 'face_score', 'device_info', 'created_at'])]
 class AttendanceLog extends Model
 {
     public const UPDATED_AT = null;
@@ -15,7 +15,7 @@ class AttendanceLog extends Model
 
     public const RESULT_LABELS = [
         'success' => 'Berhasil',
-        'not_found' => 'Barcode tidak ditemukan',
+        'not_found' => 'NIS tidak ditemukan',
         'face_mismatch' => 'Wajah tidak cocok',
         'duplicate' => 'Sudah scan hari ini',
         'out_of_time' => 'Di luar jam scan',

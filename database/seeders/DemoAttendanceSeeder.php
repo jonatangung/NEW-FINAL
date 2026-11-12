@@ -42,8 +42,8 @@ class DemoAttendanceSeeder extends Seeder
             $roll = random_int(1, 100);
 
             [$status, $method, $note, $recordedBy] = match (true) {
-                $roll <= 78 => ['hadir', 'barcode_face', null, null],
-                $roll <= 90 => ['terlambat', 'barcode_face', null, null],
+                $roll <= 78 => ['hadir', 'nis_face', null, null],
+                $roll <= 90 => ['terlambat', 'nis_face', null, null],
                 $roll <= 94 => ['izin', 'manual', 'Izin kepentingan keluarga', $adminId],
                 $roll <= 98 => ['sakit', 'manual', 'Sakit, surat dokter menyusul', $adminId],
                 default => ['alpha', 'system', null, null],
@@ -64,7 +64,7 @@ class DemoAttendanceSeeder extends Seeder
                     'check_out_at' => null,
                     'status' => $status,
                     'method' => $method,
-                    'face_score' => $method === 'barcode_face' ? round(random_int(2500, 4800) / 10000, 4) : null,
+                    'face_score' => $method === 'nis_face' ? round(random_int(2500, 4800) / 10000, 4) : null,
                     'note' => $note,
                     'recorded_by' => $recordedBy,
                 ],

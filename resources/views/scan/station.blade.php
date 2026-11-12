@@ -33,7 +33,7 @@
   <nav>
     <ol class="breadcrumb">
       <li class="breadcrumb-item"><a href="{{ route('scan.station') }}">Home</a></li>
-      <li class="breadcrumb-item active">Absensi Barcode + Wajah</li>
+      <li class="breadcrumb-item active">Absensi NIS + Wajah</li>
     </ol>
   </nav>
 </div>
@@ -43,16 +43,16 @@
     <div class="col-lg-7">
       <div class="card">
         <div class="card-body">
-          <h5 class="card-title">Pindai Barcode Siswa</h5>
+          <h5 class="card-title">Input NIS Siswa</h5>
 
           <form id="scanForm">
-            <label for="barcode" class="form-label">Kartu / barcode siswa</label>
+            <label for="nis" class="form-label">NIS siswa</label>
             <div class="input-group input-group-lg mb-3">
-              <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
-              <input type="text" class="form-control" id="barcode" name="barcode" autocomplete="off"
-                placeholder="Scan atau ketik kode kartu lalu tekan Enter" autofocus>
+              <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
+              <input type="text" class="form-control" id="nis" name="nis" autocomplete="off"
+                placeholder="Scan atau ketik NIS siswa lalu tekan Enter" autofocus>
               <button class="btn btn-primary" type="submit" id="tombolScan">
-                <i class="bi bi-upc-scan me-1"></i> Cek Barcode
+                <i class="bi bi-check2 me-1"></i> Cek NIS
               </button>
             </div>
           </form>
@@ -79,7 +79,7 @@
           <div class="alert alert-info py-2 mb-0">
             <i class="bi bi-info-circle me-1"></i>
             Jam masuk {{ $jamMasuk }} · batas terlambat {{ $batasTerlambat }} · batas scan {{ $batasScan }}.
-            Alur: scan kartu → verifikasi wajah → absensi tersimpan. Scanner USB bekerja seperti keyboard.
+            Alur: input NIS → verifikasi wajah → absensi tersimpan. Scanner USB bekerja seperti keyboard.
           </div>
         </div>
       </div>
@@ -203,7 +203,7 @@
 <script src="{{ asset('face-api/face-api.js') }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    var input = document.getElementById('barcode');
+    var input = document.getElementById('nis');
     var form = document.getElementById('scanForm');
     var hasil = document.getElementById('hasilScan');
     var tombolScan = document.getElementById('tombolScan');
@@ -220,8 +220,8 @@
     var urlManual = '{{ route('scan.manual') }}';
     var urlModel = '{{ asset('face-api/model') }}';
 
-    // Tahap alur: barcode -> wajah -> manual, lalu kembali ke barcode
-    var tahap = 'barcode';
+    // Tahap alur: nis -> wajah -> manual, lalu kembali ke nis
+    var tahap = 'nis';
     var siap = false;
     var sibuk = false;
     var batasWaktu = 0;
@@ -230,16 +230,16 @@
     // Detektor yang sama dengan halaman pendaftaran wajah
     var opsiDetektor = { minConfidence: 0.5 };
 
-    // Kolom barcode selalu fokus supaya scanner USB langsung terbaca
+    // Kolom NIS selalu fokus supaya scanner USB langsung terbaca
     function fokus() {
-      if (tahap == 'barcode' && !sibuk) {
+      if (tahap == 'nis' && !sibuk) {
         input.focus();
       }
     }
 
     // Mengatur tombol sesuai tahap dan kesiapan kamera
     function aturTombol() {
-      tombolScan.disabled = tahap != 'barcode' || sibuk;
+      tombolScan.disabled = tahap != 'nis' || sibuk;
       input.disabled = tahap == 'wajah' || sibuk;
     }
 
@@ -355,12 +355,12 @@
       statusKamera.textContent = 'Menunggu verifikasi manual petugas.';
     }
 
-    // Mengembalikan form ke input barcode, kamera tetap menyala
+    // Mengembalikan form ke input NIS, kamera tetap menyala
     function selesai() {
       clearTimeout(timerDeteksi);
       gambarKotak(null);
       sibuk = false;
-      tahap = 'barcode';
+      tahap = 'nis';
       input.value = '';
       aturTombol();
       fokus();
@@ -560,7 +560,7 @@
 
     document.getElementById('tombolManual').addEventListener('click', kirimManual);
 
-    // Langkah 1: kirim barcode, server belum menyimpan absensi
+    // Langkah 1: kirim NIS, server belum menyimpan absensi
     form.addEventListener('submit', function (e) {
       e.preventDefault();
 
@@ -578,7 +578,7 @@
       sembunyikanManual();
       sibuk = true;
       aturTombol();
-      info('Memeriksa barcode…');
+      info('Memeriksa NIS…');
 
       fetch(urlScan, {
         method: 'POST',
@@ -587,15 +587,15 @@
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        body: JSON.stringify({ barcode: kode })
+        body: JSON.stringify({ nis: kode })
       })
         .then(function (res) {
           return res.json().catch(function () { return null; }).then(function (data) {
             if (!res.ok || !data) {
               var teks = 'Permintaan ditolak (kode ' + res.status + ').';
 
-              if (data && data.errors && data.errors.barcode) {
-                teks = data.errors.barcode[0];
+              if (data && data.errors && data.errors.nis) {
+                teks = data.errors.nis[0];
               } else if (data && data.message) {
                 teks = data.message;
               }
@@ -658,7 +658,7 @@
         statusKamera.textContent = 'Menyalakan kamera…';
         await nyalakanKamera();
         siap = true;
-        statusKamera.textContent = 'Kamera siap. Scan kartu siswa untuk memulai verifikasi wajah.';
+        statusKamera.textContent = 'Kamera siap. Input NIS siswa untuk memulai verifikasi wajah.';
       } catch (e) {
         statusKamera.textContent = 'Kamera/model wajah gagal dimuat: ' + e.message;
       }

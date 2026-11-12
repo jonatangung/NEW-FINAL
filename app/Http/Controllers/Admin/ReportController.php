@@ -76,7 +76,7 @@ class ReportController extends Controller
                 DB::raw("SUM(CASE WHEN attendances.status = 'izin' THEN 1 ELSE 0 END) as izin"),
                 DB::raw("SUM(CASE WHEN attendances.status = 'sakit' THEN 1 ELSE 0 END) as sakit"),
                 DB::raw("SUM(CASE WHEN attendances.status = 'alpha' THEN 1 ELSE 0 END) as alpha"),
-                DB::raw("SUM(CASE WHEN attendances.method = 'barcode_face' OR attendances.method = 'qr_face' THEN 1 ELSE 0 END) as scan_wajah"),
+                DB::raw("SUM(CASE WHEN attendances.method IN ('nis_face', 'qr_face') THEN 1 ELSE 0 END) as scan_wajah"),
                 DB::raw("SUM(CASE WHEN attendances.method = 'manual' THEN 1 ELSE 0 END) as manual_count")
             )
             ->get()
@@ -228,7 +228,7 @@ class ReportController extends Controller
                 DB::raw("SUM(CASE WHEN attendances.status = 'izin' THEN 1 ELSE 0 END) as izin"),
                 DB::raw("SUM(CASE WHEN attendances.status = 'sakit' THEN 1 ELSE 0 END) as sakit"),
                 DB::raw("SUM(CASE WHEN attendances.status = 'alpha' THEN 1 ELSE 0 END) as alpha"),
-                DB::raw("SUM(CASE WHEN attendances.method = 'barcode_face' OR attendances.method = 'qr_face' THEN 1 ELSE 0 END) as scan_wajah"),
+                DB::raw("SUM(CASE WHEN attendances.method IN ('nis_face', 'qr_face') THEN 1 ELSE 0 END) as scan_wajah"),
                 DB::raw("SUM(CASE WHEN attendances.method = 'manual' THEN 1 ELSE 0 END) as manual_count")
             )
             ->get()

@@ -8,6 +8,6 @@ class UpdateUserInactiveStatus
 {
     public function handle(UserLoggedOut $event): void
     {
-        $event->user->update(['is_active' => false]);
+        $event->user->update(['is_online' => false]);
     }
 }

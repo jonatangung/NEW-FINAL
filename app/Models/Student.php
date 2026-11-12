@@ -4,24 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
-#[Fillable(['user_id', 'nis', 'name', 'class_id', 'barcode_value', 'face_descriptors', 'face_enrolled_at', 'status'])]
+#[Fillable(['user_id', 'nis', 'name', 'class_id', 'status'])]
 class Student extends Model
 {
     public const STATUS_AKTIF = 'aktif';
 
     public const STATUS_NONAKTIF = 'nonaktif';
-
-    protected function casts(): array
-    {
-        return [
-            'face_descriptors' => 'array',
-            'face_enrolled_at' => 'datetime',
-        ];
-    }
 
     public function user(): BelongsTo
     {
@@ -41,6 +35,24 @@ class Student extends Model
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(LeaveRequest::class);
+    }
+
+    public function faceSamples(): HasMany
+    {
+        return $this->hasMany(StudentFaceSample::class)->orderBy('urut');
+    }
+
+    /**
+     * Tanggal pendaftaran wajah diturunkan dari sampel terbaru,
+     * tidak disimpan sebagai kolom di tabel students.
+     */
+    protected function faceEnrolledAt(): Attribute
+    {
+        return Attribute::get(function () {
+            $max = $this->faceSamples()->max('created_at');
+
+            return $max === null ? null : Carbon::parse($max);
+        });
     }
 
     public function scopeActive(Builder $query): Builder

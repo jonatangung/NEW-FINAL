@@ -15,7 +15,12 @@ class TeacherController extends Controller
     public function index(): View
     {
         return view('admin.teachers.index', [
-            'teachers' => Teacher::with('user', 'homeroomClasses', 'jabatanGuru')->orderBy('name')->get(),
+            'teachers' => Teacher::query()
+                ->join('users', 'users.id', '=', 'teachers.user_id')
+                ->orderBy('users.name')
+                ->select('teachers.*')
+                ->with('user', 'homeroomClasses', 'jabatanGuru')
+                ->get(),
         ]);
     }
 

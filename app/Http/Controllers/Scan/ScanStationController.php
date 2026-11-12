@@ -42,43 +42,43 @@ class ScanStationController extends Controller
         ));
     }
 
-    // Langkah 1: cek barcode saja, absensi belum disimpan sampai wajah cocok
+    // Langkah 1: cek NIS saja, absensi belum disimpan sampai wajah cocok
     public function proses(Request $request)
     {
         $request->validate([
-            'barcode' => 'required|string|max:100',
+            'nis' => 'required|string|max:20',
         ]);
 
-        $kode = trim($request->barcode);
+        $nis = trim($request->nis);
 
         // Sesi verifikasi sebelumnya dibuang supaya tidak ada siswa yang tersangkut
         $request->session()->forget('scan_siswa');
 
         $siswa = Student::with('kelas')
-            ->where('barcode_value', $kode)
+            ->where('nis', $nis)
             ->where('status', 'aktif')
             ->first();
 
         if (! $siswa) {
-            return $this->gagal(null, $kode, 'not_found', 'Barcode tidak ditemukan atau siswa tidak aktif.');
+            return $this->gagal(null, $nis, 'not_found', 'NIS tidak ditemukan atau siswa tidak aktif.');
         }
 
         if (! $this->hariSekolah(today())) {
-            return $this->gagal($siswa->id, $kode, 'out_of_time', 'Hari ini bukan hari sekolah.');
+            return $this->gagal($siswa->id, $nis, 'out_of_time', 'Hari ini bukan hari sekolah.');
         }
 
         $libur = Holiday::whereDate('date', today())->first();
 
         if ($libur) {
-            return $this->gagal($siswa->id, $kode, 'out_of_time', 'Hari ini hari libur: '.$libur->description.'.');
+            return $this->gagal($siswa->id, $nis, 'out_of_time', 'Hari ini hari libur: '.$libur->description.'.');
         }
 
         if (Attendance::where('student_id', $siswa->id)->whereDate('date', today())->exists()) {
-            return $this->gagal($siswa->id, $kode, 'duplicate', $siswa->name.' sudah absen hari ini.');
+            return $this->gagal($siswa->id, $nis, 'duplicate', $siswa->name.' sudah absen hari ini.');
         }
 
         if ($this->statusDariJam() === null) {
-            return $this->gagal($siswa->id, $kode, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
+            return $this->gagal($siswa->id, $nis, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
         }
 
         // Siswa yang sedang diverifikasi disimpan di session, berlaku 60 detik
@@ -88,12 +88,12 @@ class ScanStationController extends Controller
             'percobaan' => 0,
         ]);
 
-        $jumlahSampel = is_array($siswa->face_descriptors) ? count($siswa->face_descriptors) : 0;
+        $jumlahSampel = $siswa->faceSamples()->count();
 
         if ($jumlahSampel == 0) {
             AttendanceLog::create([
                 'student_id' => $siswa->id,
-                'barcode_input' => $kode,
+                'scan_input' => $nis,
                 'result' => 'error',
                 'device_info' => 'Data wajah belum terdaftar',
             ]);
@@ -128,17 +128,17 @@ class ScanStationController extends Controller
         $siswa = $this->siswaSession($request);
 
         if (! $siswa) {
-            return $this->gagal(null, null, 'error', 'Sesi verifikasi tidak ada atau sudah kedaluwarsa (60 detik). Silakan scan barcode ulang.');
+            return $this->gagal(null, null, 'error', 'Sesi verifikasi tidak ada atau sudah kedaluwarsa (60 detik). Silakan input NIS ulang.');
         }
 
-        $sampel = is_array($siswa->face_descriptors) ? $siswa->face_descriptors : [];
+        $sampel = $siswa->faceSamples->pluck('descriptor');
         $jarak = $this->jarakTerkecil($request->descriptor, $sampel);
         $ambang = (float) Setting::get('face_threshold', '0.5');
 
         if ($jarak >= $ambang) {
             AttendanceLog::create([
                 'student_id' => $siswa->id,
-                'barcode_input' => $siswa->barcode_value,
+                'scan_input' => $siswa->nis,
                 'result' => 'face_mismatch',
                 'face_score' => round($jarak, 4),
             ]);
@@ -162,7 +162,7 @@ class ScanStationController extends Controller
         if (Attendance::where('student_id', $siswa->id)->whereDate('date', today())->exists()) {
             $request->session()->forget('scan_siswa');
 
-            return $this->gagal($siswa->id, $siswa->barcode_value, 'duplicate', $siswa->name.' sudah absen hari ini.');
+            return $this->gagal($siswa->id, $siswa->nis, 'duplicate', $siswa->name.' sudah absen hari ini.');
         }
 
         $status = $this->statusDariJam();
@@ -170,7 +170,7 @@ class ScanStationController extends Controller
         if ($status === null) {
             $request->session()->forget('scan_siswa');
 
-            return $this->gagal($siswa->id, $siswa->barcode_value, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
+            return $this->gagal($siswa->id, $siswa->nis, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
         }
 
         Attendance::create([
@@ -178,13 +178,13 @@ class ScanStationController extends Controller
             'date' => today(),
             'check_in_at' => now(),
             'status' => $status,
-            'method' => 'barcode_face',
+            'method' => 'nis_face',
             'face_score' => round($jarak, 4),
         ]);
 
         AttendanceLog::create([
             'student_id' => $siswa->id,
-            'barcode_input' => $siswa->barcode_value,
+            'scan_input' => $siswa->nis,
             'result' => 'success',
             'face_score' => round($jarak, 4),
         ]);
@@ -213,21 +213,21 @@ class ScanStationController extends Controller
         $siswa = $this->siswaSession($request);
 
         if (! $siswa) {
-            return $this->gagal(null, null, 'error', 'Sesi verifikasi tidak ada atau sudah kedaluwarsa (60 detik). Silakan scan barcode ulang.');
+            return $this->gagal(null, null, 'error', 'Sesi verifikasi tidak ada atau sudah kedaluwarsa (60 detik). Silakan input NIS ulang.');
         }
 
         $sesi = $request->session()->get('scan_siswa');
         $maksimal = (int) Setting::get('max_percobaan_wajah', '3');
-        $jumlahSampel = is_array($siswa->face_descriptors) ? count($siswa->face_descriptors) : 0;
+        $jumlahSampel = $siswa->faceSamples()->count();
 
         if ($jumlahSampel > 0 && $sesi['percobaan'] < $maksimal) {
-            return $this->gagal($siswa->id, $siswa->barcode_value, 'error', 'Verifikasi manual hanya boleh setelah '.$maksimal.' kali gagal wajah, atau jika data wajah siswa belum terdaftar.');
+            return $this->gagal($siswa->id, $siswa->nis, 'error', 'Verifikasi manual hanya boleh setelah '.$maksimal.' kali gagal wajah, atau jika data wajah siswa belum terdaftar.');
         }
 
         if (Attendance::where('student_id', $siswa->id)->whereDate('date', today())->exists()) {
             $request->session()->forget('scan_siswa');
 
-            return $this->gagal($siswa->id, $siswa->barcode_value, 'duplicate', $siswa->name.' sudah absen hari ini.');
+            return $this->gagal($siswa->id, $siswa->nis, 'duplicate', $siswa->name.' sudah absen hari ini.');
         }
 
         $status = $this->statusDariJam();
@@ -235,7 +235,7 @@ class ScanStationController extends Controller
         if ($status === null) {
             $request->session()->forget('scan_siswa');
 
-            return $this->gagal($siswa->id, $siswa->barcode_value, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
+            return $this->gagal($siswa->id, $siswa->nis, 'out_of_time', 'Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
         }
 
         Attendance::create([
@@ -250,7 +250,7 @@ class ScanStationController extends Controller
 
         AttendanceLog::create([
             'student_id' => $siswa->id,
-            'barcode_input' => $siswa->barcode_value,
+            'scan_input' => $siswa->nis,
             'result' => 'success',
             'device_info' => 'Verifikasi manual',
         ]);
@@ -269,11 +269,11 @@ class ScanStationController extends Controller
     }
 
     // Mencatat percobaan gagal ke attendance_logs dan membalas JSON merah
-    private function gagal($studentId, $kode, $result, $pesan)
+    private function gagal($studentId, $input, $result, $pesan)
     {
         AttendanceLog::create([
             'student_id' => $studentId,
-            'barcode_input' => $kode === null ? '-' : $kode,
+            'scan_input' => $input === null ? '-' : $input,
             'result' => $result,
         ]);
 
@@ -300,7 +300,7 @@ class ScanStationController extends Controller
             return null;
         }
 
-        return Student::with('kelas')->find($sesi['id']);
+        return Student::with(['kelas', 'faceSamples'])->find($sesi['id']);
     }
 
     // Jarak Euclidean terkecil antara descriptor kiriman dan semua sampel milik siswa

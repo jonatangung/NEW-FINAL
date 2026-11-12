@@ -49,7 +49,6 @@
             <th>NIS</th>
             <th>Nama</th>
             <th>Kelas</th>
-            <th>Barcode</th>
             <th>Wajah</th>
             <th>Status</th>
             @if (auth()->user()->hasRole('admin')) <th class="text-end">Aksi</th> @endif
@@ -61,7 +60,6 @@
               <td>{{ $student->nis }}</td>
               <td>{{ $student->name }}</td>
               <td>{{ $student->kelas?->name }}</td>
-              <td><code>{{ $student->barcode_value }}</code></td>
               <td>
                 @if ($student->face_enrolled_at)
                   <span class="badge bg-success">Terdaftar</span>
@@ -88,7 +86,7 @@
               @endif
             </tr>
           @empty
-            <tr><td colspan="7" class="text-center text-muted">Tidak ada data siswa.</td></tr>
+            <tr><td colspan="6" class="text-center text-muted">Tidak ada data siswa.</td></tr>
           @endforelse
         </tbody>
       </table>

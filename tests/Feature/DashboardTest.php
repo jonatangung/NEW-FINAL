@@ -45,7 +45,7 @@ class DashboardTest extends TestCase
         $this->petugas = User::factory()->role('petugas')->create();
         $this->akunSiswa = User::factory()->role('siswa')->create();
 
-        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1', 'name' => 'Wali Kelas']);
+        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1']);
         $this->kelas = Kelas::create([
             'name' => 'VII-A',
             'grade' => '7',
@@ -58,7 +58,6 @@ class DashboardTest extends TestCase
             'nis' => '2026001',
             'name' => 'Siswa Uji Coba',
             'class_id' => $this->kelas->id,
-            'barcode_value' => 'SISWA-2026001',
         ]);
     }
 
@@ -87,7 +86,7 @@ class DashboardTest extends TestCase
     public function test_guru_hanya_melihat_kelas_binaannya(): void
     {
         $guruLain = User::factory()->role('guru')->create();
-        $teacherLain = Teacher::create(['user_id' => $guruLain->id, 'nip' => 'NIP-2', 'name' => 'Wali Lain']);
+        $teacherLain = Teacher::create(['user_id' => $guruLain->id, 'nip' => 'NIP-2']);
         $kelasLain = Kelas::create([
             'name' => 'VIII-B',
             'grade' => '8',
@@ -98,7 +97,6 @@ class DashboardTest extends TestCase
             'nis' => '2026099',
             'name' => 'Siswa Kelas Lain',
             'class_id' => $kelasLain->id,
-            'barcode_value' => 'SISWA-2026099',
         ]);
 
         $this->actingAs($this->guru)
@@ -112,7 +110,7 @@ class DashboardTest extends TestCase
     public function test_guru_tanpa_kelas_binaan_melihat_empty_state(): void
     {
         $guru = User::factory()->role('guru')->create();
-        Teacher::create(['user_id' => $guru->id, 'nip' => 'NIP-3', 'name' => 'Tanpa Kelas']);
+        Teacher::create(['user_id' => $guru->id, 'nip' => 'NIP-3']);
 
         $this->actingAs($guru)
             ->get('/guru/dashboard')
@@ -125,7 +123,7 @@ class DashboardTest extends TestCase
         $this->actingAs($this->petugas)
             ->get('/scan-station')
             ->assertOk()
-            ->assertSee('Pindai Barcode Siswa')
+            ->assertSee('Input NIS Siswa')
             ->assertSee('Kamera Verifikasi Wajah');
 
         $this->actingAs(User::factory()->role('siswa')->create())
@@ -140,7 +138,7 @@ class DashboardTest extends TestCase
             'date' => now()->startOfMonth()->toDateString(),
             'check_in_at' => now()->startOfMonth()->setTime(7, 5),
             'status' => 'hadir',
-            'method' => 'barcode_face',
+            'method' => 'nis_face',
         ]);
 
         $this->actingAs($this->akunSiswa)
@@ -202,7 +200,6 @@ class DashboardTest extends TestCase
             'nis' => '2026002',
             'name' => 'Siswa Lain',
             'class_id' => $this->kelas->id,
-            'barcode_value' => 'SISWA-2026002',
         ]);
 
         LeaveRequest::create([
@@ -265,7 +262,7 @@ class DashboardTest extends TestCase
                 'date' => sprintf('2026-09-%02d', $day),
                 'check_in_at' => sprintf('2026-09-%02d 07:00:00', $day),
                 'status' => 'hadir',
-                'method' => 'barcode_face',
+                'method' => 'nis_face',
             ]);
         }
 

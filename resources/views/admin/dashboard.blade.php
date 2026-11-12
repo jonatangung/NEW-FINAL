@@ -103,7 +103,7 @@
                 <thead>
                   <tr>
                     <th>Waktu</th>
-                    <th>Barcode</th>
+                    <th>NIS / Input</th>
                     <th>Siswa</th>
                     <th>Hasil</th>
                     <th class="text-end">Skor Wajah</th>
@@ -113,7 +113,7 @@
                   @foreach ($logGagal as $log)
                     <tr>
                       <td>{{ $log->created_at?->translatedFormat('d/m/Y H:i') }}</td>
-                      <td><code>{{ $log->barcode_input }}</code></td>
+                      <td><code>{{ $log->scan_input }}</code></td>
                       <td>{{ $log->student?->name ?? '—' }}</td>
                       <td><span class="badge bg-danger">{{ $log->resultLabel() }}</span></td>
                       <td class="text-end">{{ $log->face_score ?? '—' }}</td>

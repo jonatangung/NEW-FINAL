@@ -15,7 +15,7 @@ return new class extends Migration
             $table->dateTime('check_in_at')->nullable();
             $table->dateTime('check_out_at')->nullable();
             $table->enum('status', ['hadir', 'terlambat', 'izin', 'sakit', 'alpha']);
-            $table->enum('method', ['barcode_face', 'manual', 'system']);
+            $table->enum('method', ['nis_face', 'qr_face', 'manual', 'system']);
             $table->decimal('face_score', 8, 4)->nullable();
             $table->string('note')->nullable();
             $table->foreignId('recorded_by')->nullable()->constrained('users')->nullOnDelete();

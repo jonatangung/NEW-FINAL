@@ -1,39 +1,35 @@
 # Audit Kelengkapan Fase 5 & Fase 6 (crazy)
 
-## Fase 5 — QR Code/Kartu Barcode, Setting url_publik, Scan Station
+> Dokumen ini diperbarui per 12 November 2026. Fitur izin/sakit dan menu Guru sudah aktif;
+> barcode sudah dihapus seluruhnya — scan station sekarang memakai NIS.
+
+## Fase 5 — QR Verifikasi, Scan Station, Setting
 
 | Item | Status | Catatan |
 |---|---|---|
-| Kartu Barcode (generate SVG CODE_128) | ✅ Lengkap | `KartuBarcodeController::index` + view `admin/kartu-barcode/index.blade.php` |
-| Route kartu-barcode | ✅ | `admin.kartu-barcode.index` |
-| Scan Station (barcode → wajah → manual) | ✅ Lengkap | `ScanStationController` (proses/wajah/manual) + view `scan.station` |
-| Route scan-station & /scan* | ✅ | middleware role admin,petugas |
-| Setting url_publik | ❌ Belum | Tidak ada di `Setting::DEFAULTS`, `SettingRequest`, view settings, dan tidak dipakai |
-| Setting edit view (url_publik field) | ❌ Belum | Perlu tambah input |
-| SettingRequest validation (url_publik) | ❌ Belum | Perlu rule |
+| Kartu Barcode | ❌ Dihapus | `KartuBarcodeController`, route `admin.kartu-barcode.index`, view `admin/kartu-barcode`, dan kolom `students.barcode_value` sudah dihapus. Paket `picqer/php-barcode-generator` masih terinstall tapi tidak dipakai. |
+| QR Verifikasi Kehadiran (khusus petugas) | ✅ Lengkap | `Petugas\SesiAbsensiController` (index/store/close) + view `petugas/qr-verifikasi/index`. Route di bawah `role:petugas`. |
+| Halaman verifikasi wajah publik | ✅ Lengkap | `QrVerifikasiController@show/store` di `/verifikasi/{token}` — scan QR → kamera → liveness + face descriptor → tabel `kehadiran`. |
+| Scan Station | ✅ Lengkap | `ScanStationController` (proses/wajah/manual). Alur: **input NIS → cek database → verifikasi wajah otomatis → absensi tersimpan** (method `nis_face`). |
+| Route scan-station & /scan* | ✅ | middleware `role:admin,petugas` |
+| Log scan (`attendance_logs.scan_input`) | ✅ | Kolom `barcode_input` diganti `scan_input`, kini menyimpan NIS. |
+| Setting url_publik | ❌ Belum | Tidak ada di `Setting::DEFAULTS`, `SettingRequest`, view settings. QR memakai `url('/verifikasi/{token}')` sesuai request, jadi tidak wajib — tapi tetap tercatat sebagai gap. |
 
-## Fase 6 — Izin/Sakit
+## Fase 6 — Izin/Sakit & Menu Guru
 
 | Item | Status | Catatan |
 |---|---|---|
-| Migration leave_requests | ✅ Lengkap | tabel ada (student_id, date_from, date_to, type, reason, attachment, status, reviewed_by, reviewed_at) |
+| Migration leave_requests | ✅ Lengkap | tabel ada (student_id, date_from, date_to, type, reason, attachment, status, reviewed_by, reviewed_at, review_note) |
 | Model LeaveRequest | ✅ | dipakai controller |
-| Siswa ajukan izin/sakit | ✅ Lengkap | `Siswa\LeaveRequestController::index/store` + view `siswa/leave-requests/index.blade.php` |
-| Route siswa leave-requests | ✅ | GET/POST |
-| Admin daftar izin/sakit | ❌ Placeholder | route `admin.leave-requests.index` → placeholder Fase 6 |
-| Guru daftar izin/sakit kelas | ❌ Placeholder | route `guru.leave-requests.index` → placeholder Fase 6 |
-| Controller admin/guru leave-requests | ❌ Belum ada | belum dibuat |
-| Approval (approve/reject) | ❌ Belum | reviewed_by/reviewed_at belum dipakai |
-| View admin/guru leave-requests | ❌ Belum ada | |
+| Siswa ajukan/batalkan izin-sakit | ✅ Lengkap | `Siswa\LeaveRequestController` + view `siswa/leave-requests/index.blade.php` |
+| Admin daftar & approval izin/sakit | ✅ Lengkap | `Admin\LeaveRequestController` (index/setujui/tolak/attachment) + view `admin/leave-requests/index.blade.php` |
+| Guru daftar & approval izin/sakit kelas | ✅ Lengkap | `Guru\LeaveRequestController` + view `guru/leave-requests/index.blade.php` (terkunci ke kelas binaan) |
+| Route siswa/admin/guru leave-requests | ✅ | bukan placeholder lagi |
+| Guru "Siswa Kelas Saya" | ✅ Lengkap | `Guru\StudentController@index` + view `guru/students/index.blade.php` — daftar siswa kelas binaan, filter nama/NIS & status, status absensi hari ini |
+| Approval (approve/reject) | ✅ | `reviewed_by`/`reviewed_at`/`review_note` dipakai; approval membuat record absensi `izin`/`sakit` per hari |
 
-## File yang perlu dibuat/diperbaiki
+## Catatan migrasi data
 
-- `app/Models/Setting.php` — tambah default `url_publik`
-- `app/Http/Requests/Admin/SettingRequest.php` — rule `url_publik`
-- `resources/views/admin/settings/edit.blade.php` — input url_publik
-- `app/Http/Controllers/Admin/LeaveRequestController.php` — baru (index + approve/reject)
-- `app/Http/Controllers/Guru/LeaveRequestController.php` — baru (index kelas + approve/reject)
-- `resources/views/admin/leave-requests/index.blade.php` — baru
-- `resources/views/guru/leave-requests/index.blade.php` — baru
-- `routes/web.php` — ganti placeholder admin & guru leave-requests dengan controller
-- (opsional) view `siswa/leave-requests/index.blade.php` review form (sudah ada)
+- `students.barcode_value` di-drop; scan station mencari siswa via `students.nis` (unik).
+- `attendance_logs.barcode_input` → `scan_input`.
+- `attendances.method`: `barcode_face` → `nis_face`, `barcode` → `qr_face` (data lama dikonversi oleh migrasi `ubah_method_attendance_ke_nis`, khusus MySQL).

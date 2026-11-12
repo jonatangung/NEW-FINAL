@@ -36,12 +36,7 @@
           <label for="nip" class="form-label">NIP</label>
           <input type="text" name="nip" id="nip" class="form-control @error('nip') is-invalid @enderror" value="{{ old('nip', $teacher->nip) }}" required>
           @error('nip') <div class="invalid-feedback">{{ $message }}</div> @enderror
-        </div>
-
-        <div class="col-md-6">
-          <label for="name" class="form-label">Nama</label>
-          <input type="text" name="name" id="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $teacher->name) }}" required>
-          @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+          <div class="form-text">Nama guru mengikuti nama pada akun pengguna terpilih.</div>
         </div>
 
         <div class="col-12">

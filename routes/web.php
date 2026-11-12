@@ -6,7 +6,6 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FaceEnrollmentController;
 use App\Http\Controllers\Admin\HolidayController;
 use App\Http\Controllers\Admin\JabatanGuruController;
-use App\Http\Controllers\Admin\KartuBarcodeController;
 use App\Http\Controllers\Admin\KelasController;
 use App\Http\Controllers\Admin\LeaveRequestController as AdminLeaveRequestController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
@@ -19,6 +18,7 @@ use App\Http\Controllers\Guru\AttendanceController as GuruAttendanceController;
 use App\Http\Controllers\Guru\DashboardController as GuruDashboardController;
 use App\Http\Controllers\Guru\LeaveRequestController as GuruLeaveRequestController;
 use App\Http\Controllers\Guru\ReportController as GuruReportController;
+use App\Http\Controllers\Guru\StudentController as GuruStudentController;
 use App\Http\Controllers\Petugas\SesiAbsensiController;
 use App\Http\Controllers\QrVerifikasiController;
 use App\Http\Controllers\Scan\ScanStationController;
@@ -33,11 +33,6 @@ Route::get('/', function () {
         ? redirect()->to(auth()->user()->dashboardRoute())
         : redirect()->route('login');
 });
-
-/**
- * Halaman sementara untuk menu yang fiturnya dikerjakan di fase berikutnya.
- */
-$placeholder = fn (string $judul, string $fase) => fn () => view('placeholder', ['judul' => $judul, 'fase' => $fase]);
 
 // Admin & Kepala Sekolah
 Route::middleware(['auth', 'role:admin,kepsek'])->group(function () {
@@ -66,8 +61,6 @@ Route::middleware(['auth', 'role:admin,kepsek'])->group(function () {
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('users', UserController::class)->parameters(['users' => 'user'])->except(['show']);
 
-    Route::get('kartu-barcode', [KartuBarcodeController::class, 'index'])->name('kartu-barcode.index');
-
     // Pendaftaran wajah siswa (hanya angka descriptor yang disimpan, bukan foto)
     Route::get('face-enrollment', [FaceEnrollmentController::class, 'index'])->name('face-enrollment.index');
     Route::get('face-enrollment/{student}', [FaceEnrollmentController::class, 'edit'])->name('face-enrollment.edit');
@@ -95,9 +88,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 });
 
 // Guru / Wali Kelas
-Route::middleware(['auth', 'role:guru'])->group(function () use ($placeholder) {
+Route::middleware(['auth', 'role:guru'])->group(function () {
     Route::get('/guru/dashboard', [GuruDashboardController::class, 'index'])->name('guru.dashboard');
-    Route::get('/guru/siswa', $placeholder('Siswa Kelas Saya', 'Fase 6'))->name('guru.students.index');
+    Route::get('/guru/siswa', [GuruStudentController::class, 'index'])->name('guru.students.index');
     Route::get('/guru/absensi', [GuruAttendanceController::class, 'index'])->name('guru.attendances.index');
     Route::post('/guru/absensi/koreksi', [GuruAttendanceController::class, 'koreksi'])->name('guru.attendances.koreksi');
     Route::get('/guru/izin-sakit', [GuruLeaveRequestController::class, 'index'])->name('guru.leave-requests.index');
@@ -112,7 +105,7 @@ Route::middleware(['auth', 'role:guru'])->group(function () use ($placeholder) {
 Route::middleware(['auth', 'role:admin,petugas'])->group(function () {
     Route::get('/scan-station', [ScanStationController::class, 'index'])->name('scan.station');
 
-    // Tiga titik scan: cek barcode, verifikasi wajah, dan verifikasi manual
+    // Tiga titik scan: cek NIS, verifikasi wajah, dan verifikasi manual
     Route::post('/scan', [ScanStationController::class, 'proses'])
         ->middleware('throttle:120,1')
         ->name('scan.proses');
@@ -130,6 +123,7 @@ Route::middleware(['auth', 'role:admin,petugas'])->group(function () {
 Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')->group(function () {
     Route::get('/qr-verifikasi', [SesiAbsensiController::class, 'index'])->name('qr-verifikasi.index');
     Route::post('/qr-verifikasi/sesi', [SesiAbsensiController::class, 'store'])->name('qr-verifikasi.store');
+    Route::get('/qr-verifikasi/notifikasi', [SesiAbsensiController::class, 'notifikasi'])->name('qr-verifikasi.notifikasi');
     Route::post('/qr-verifikasi/sesi/{sesiAbsensi}/tutup', [SesiAbsensiController::class, 'close'])->name('qr-verifikasi.close');
 });
 
@@ -139,6 +133,9 @@ Route::get('/verifikasi/{token}', [QrVerifikasiController::class, 'show'])
 Route::post('/verifikasi/{token}', [QrVerifikasiController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('qr-verifikasi.store');
+Route::post('/verifikasi/{token}/cek-nis', [QrVerifikasiController::class, 'cekNis'])
+    ->middleware('throttle:30,1')
+    ->name('qr-verifikasi.cek-nis');
 
 // Siswa
 Route::middleware(['auth', 'role:siswa'])->group(function () {

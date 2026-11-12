@@ -10,8 +10,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['name', 'grade', 'academic_year', 'homeroom_teacher_id'])]
 class Kelas extends Model
 {
-    public $timestamps = false;
-
     protected $table = 'classes';
 
     public function homeroomTeacher(): BelongsTo

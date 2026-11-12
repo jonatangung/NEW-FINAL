@@ -14,6 +14,7 @@ return new class extends Migration
             $table->string('grade');
             $table->string('academic_year');
             $table->foreignId('homeroom_teacher_id')->nullable()->constrained('teachers')->nullOnDelete();
+            $table->timestamps();
         });
     }
 

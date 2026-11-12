@@ -1,0 +1,1 @@
+{"$schema":"https://opencode.ai","provider":{"ollama":{"npm":"@ai-sdk/openai-compatible","name":"Ollama (local)","options":{"baseURL":"http://localhost:11434/v1"},"models":{"MFDoom/deepseek-r1-tool-calling:8b":{"name":"DeepSeek R1 8B (Tools)","options":{"num_ctx":16384}},"gpt-oss:20b":{"name":"gpt-oss:20b","options":{"num_ctx":16384}}}}}}

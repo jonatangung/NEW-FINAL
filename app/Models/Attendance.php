@@ -7,12 +7,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['student_id', 'date', 'check_in_at', 'check_out_at', 'status', 'method', 'face_score', 'note', 'recorded_by'])]
+#[Fillable(['student_id', 'date', 'check_in_at', 'check_out_at', 'status', 'method', 'face_score', 'note', 'recorded_by', 'sesi_absensi_id'])]
 class Attendance extends Model
 {
     public const STATUS = ['hadir', 'terlambat', 'izin', 'sakit', 'alpha'];
 
-    public const METHOD = ['barcode', 'barcode_face', 'manual', 'system'];
+    public const METHOD = ['nis_face', 'qr_face', 'manual', 'system'];
 
     protected function casts(): array
     {
@@ -32,6 +32,11 @@ class Attendance extends Model
     public function recorder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    public function sesiAbsensi(): BelongsTo
+    {
+        return $this->belongsTo(SesiAbsensi::class, 'sesi_absensi_id');
     }
 
     /**

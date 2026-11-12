@@ -12,9 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('guru_jabatan', function (Blueprint $table) {
+            $table->id();
             $table->foreignId('guru_id')->constrained('teachers')->cascadeOnDelete();
             $table->foreignId('jabatan_id')->constrained('jabatan_guru')->restrictOnDelete();
             $table->unique(['guru_id', 'jabatan_id']);
+            $table->timestamps();
         });
     }
 

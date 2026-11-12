@@ -75,12 +75,12 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 - Gunakan akun default dari seed, tetapi **wajib mengganti password default** setelah instalasi.
 
 ### URL Publik + HTTPS (tunnel) untuk QR di HP
-- Untuk QR/Kartu Barcode di HP, butuh URL publik (karena QR berisi URL scan station).
+- Untuk QR verifikasi di HP, butuh URL publik (karena QR berisi URL `/verifikasi/{token}`).
 - Jalankan HTTPS, misal pakai `ngrok`:
   ```bash
   ngrok http 8000
   ```
-- Salin URL `https://xxxx.ngrok.io` ke QR / kartu barcode.
+- Salin URL `https://xxxx.ngrok.io` sebagai alamat verifikasi QR.
 
 ### Scheduler
 - Lokal:
@@ -94,8 +94,8 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 - Windows Task Scheduler: tugas tiap menit, program `php`, argumen `artisan schedule:run`, start in = folder proyek.
 
 ### Alur Singkat Per Role
-- **Admin**: kelola siswa/guru/kelas/pengguna, kartu barcode, wajah, scan station, izin/sakit, laporan, ekspor.
+- **Admin**: kelola siswa/guru/kelas/pengguna, wajah, scan station, izin/sakit, laporan, ekspor.
 - **Kepala Sekolah (kepsek)**: lihat dashboard, data, izin/sakit (lihat), laporan.
-- **Guru / Wali Kelas**: absensi kelas, tinjau izin/sakit pending, laporan kelas.
-- **Petugas**: akses scan station, tidak punya menu laporan/izin-sakit (403).
+- **Guru / Wali Kelas**: lihat siswa kelas binaan, absensi kelas, tinjau izin/sakit pending, laporan kelas.
+- **Petugas**: scan station (input NIS → verifikasi wajah → manual) dan QR verifikasi kehadiran, tidak punya menu laporan/izin-sakit (403).
 - **Siswa**: ajukan izin/sakit, riwayat absensi, riwayat pengajuan, laporan sendiri.

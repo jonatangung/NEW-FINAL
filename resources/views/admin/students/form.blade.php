@@ -45,12 +45,6 @@
         </div>
 
         <div class="col-md-4">
-          <label for="barcode_value" class="form-label">Nilai Barcode</label>
-          <input type="text" name="barcode_value" id="barcode_value" class="form-control @error('barcode_value') is-invalid @enderror" value="{{ old('barcode_value', $student->barcode_value) }}" required>
-          @error('barcode_value') <div class="invalid-feedback">{{ $message }}</div> @enderror
-        </div>
-
-        <div class="col-md-4">
           <label for="status" class="form-label">Status</label>
           <select name="status" id="status" class="form-select @error('status') is-invalid @enderror" required>
             <option value="aktif" @selected(old('status', $student->status ?? 'aktif') === 'aktif')>Aktif</option>

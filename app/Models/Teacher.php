@@ -3,16 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['user_id', 'nip', 'name'])]
+#[Fillable(['user_id', 'nip'])]
 class Teacher extends Model
 {
-    public $timestamps = false;
-
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -26,5 +25,13 @@ class Teacher extends Model
     public function jabatanGuru(): BelongsToMany
     {
         return $this->belongsToMany(JabatanGuru::class, 'guru_jabatan', 'guru_id', 'jabatan_id');
+    }
+
+    /**
+     * Nama guru selalu diambil dari akun user terkait (3NF).
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn () => $this->user?->name);
     }
 }

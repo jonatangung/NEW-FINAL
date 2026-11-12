@@ -68,8 +68,8 @@
             <tbody>
               @forelse ($siswa as $s)
                 @php
-                  $jumlah = is_array($s->face_descriptors) ? count($s->face_descriptors) : 0;
-                  $terdaftar = $s->face_enrolled_at !== null && $jumlah > 0;
+                  $jumlah = $s->face_samples_count;
+                  $terdaftar = $jumlah > 0;
                 @endphp
                 <tr>
                   <td>{{ $s->nis }}</td>

@@ -31,7 +31,7 @@ class AdminMasterDataTest extends TestCase
         $this->kepsek = User::factory()->role('kepsek')->create();
         $this->guru = User::factory()->role('guru')->create();
 
-        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1', 'name' => 'Wali Kelas']);
+        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1']);
         $this->kelas = Kelas::create(['name' => 'VII-A', 'grade' => '7', 'academic_year' => '2026/2027', 'homeroom_teacher_id' => $teacher->id]);
     }
 
@@ -58,12 +58,11 @@ class AdminMasterDataTest extends TestCase
             'nis' => '2026999',
             'name' => 'Siswa Baru',
             'class_id' => $this->kelas->id,
-            'barcode_value' => 'SISWA-2026999',
             'status' => 'aktif',
         ]);
 
         $response->assertRedirect(route('admin.students.index'));
-        $this->assertDatabaseHas('students', ['nis' => '2026999', 'barcode_value' => 'SISWA-2026999']);
+        $this->assertDatabaseHas('students', ['nis' => '2026999']);
     }
 
     public function test_nis_duplikat_ditolak(): void
@@ -72,14 +71,12 @@ class AdminMasterDataTest extends TestCase
             'nis' => '2026001',
             'name' => 'Siswa Awal',
             'class_id' => $this->kelas->id,
-            'barcode_value' => 'SISWA-2026001',
         ]);
 
         $response = $this->actingAs($this->admin)->post(route('admin.students.store'), [
             'nis' => '2026001',
             'name' => 'Siswa Duplikat',
             'class_id' => $this->kelas->id,
-            'barcode_value' => 'SISWA-2026002',
             'status' => 'aktif',
         ]);
 
@@ -108,9 +105,9 @@ class AdminMasterDataTest extends TestCase
 
     public function test_import_siswa_dari_file(): void
     {
-        $csv = "nis,name,class_name,barcode_value\n"
-            ."2026888,Siswa Import,VII-A,\n"
-            ."2026889,Siswa Gagal,Kelas-Tidak-Ada,\n";
+        $csv = "nis,name,class_name\n"
+            ."2026888,Siswa Import,VII-A\n"
+            ."2026889,Siswa Gagal,Kelas-Tidak-Ada\n";
 
         $response = $this->actingAs($this->admin)->post(route('admin.students.import.store'), [
             'file' => UploadedFile::fake()->createWithContent('siswa.csv', $csv),
@@ -119,7 +116,7 @@ class AdminMasterDataTest extends TestCase
         $response->assertRedirect(route('admin.students.index'));
         $response->assertSessionHas('import_failed');
 
-        $this->assertDatabaseHas('students', ['nis' => '2026888', 'barcode_value' => 'SISWA-2026888']);
+        $this->assertDatabaseHas('students', ['nis' => '2026888']);
         $this->assertDatabaseMissing('students', ['nis' => '2026889']);
     }
 

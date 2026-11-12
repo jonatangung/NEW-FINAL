@@ -14,9 +14,6 @@ return new class extends Migration
             $table->string('nis')->unique();
             $table->string('name');
             $table->foreignId('class_id')->constrained('classes')->restrictOnDelete();
-            $table->string('barcode_value')->unique();
-            $table->json('face_descriptors')->nullable();
-            $table->timestamp('face_enrolled_at')->nullable();
             $table->enum('status', ['aktif', 'nonaktif'])->default('aktif')->index();
             $table->timestamps();
         });

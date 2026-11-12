@@ -29,6 +29,9 @@
         </form>
       </div>
     </div>
+
+    {{-- Popup notifikasi kehadiran, tidak mengganggu tampilan QR --}}
+    <div id="wadahNotifikasi" class="position-fixed top-0 end-0 p-3" style="z-index: 1080; max-width: 340px"></div>
   @else
     <div class="card">
       <div class="card-body">
@@ -85,5 +88,68 @@
     updateCountdown();
     window.setInterval(updateCountdown, 1000);
   });
+
+  // Polling notifikasi kehadiran tiap 5 detik selama sesi aktif
+  (function () {
+    const wadah = document.getElementById('wadahNotifikasi');
+
+    if (!wadah) {
+      return;
+    }
+
+    const url = @json(route('petugas.qr-verifikasi.notifikasi'));
+    const token = document.querySelector('meta[name="csrf-token"]').content;
+    let maxId = null;
+
+    function tampilkanPopup(item) {
+      const elemen = document.createElement('div');
+      elemen.className = 'alert alert-success alert-dismissible shadow fade show mb-2';
+      elemen.setAttribute('role', 'alert');
+      elemen.innerHTML =
+        '<div class="fw-semibold"><i class="bi bi-check-circle me-1"></i>' + item.nama + '</div>' +
+        '<div class="small">' + item.kelas + ' · ' + item.status.toUpperCase() + ' · ' + item.waktu + '</div>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>';
+
+      wadah.appendChild(elemen);
+
+      window.setTimeout(function () {
+        elemen.classList.remove('show');
+        window.setTimeout(function () { elemen.remove(); }, 300);
+      }, 8000);
+    }
+
+    async function poll() {
+      try {
+        const response = await fetch(url, {
+          headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const result = await response.json();
+        const daftar = result.data || [];
+
+        if (maxId === null) {
+          // Respons pertama hanya menjadi baseline, tidak memunculkan popup massal
+          maxId = result.max_id || 0;
+          return;
+        }
+
+        daftar.filter(function (item) { return item.id > maxId; })
+          .forEach(tampilkanPopup);
+
+        if (daftar.length > 0) {
+          maxId = Math.max(maxId, ...daftar.map(function (item) { return item.id; }));
+        }
+      } catch (error) {
+        // Abaikan kegagalan polling, coba lagi pada interval berikutnya
+      }
+    }
+
+    poll();
+    window.setInterval(poll, 5000);
+  })();
 </script>
 @endpush

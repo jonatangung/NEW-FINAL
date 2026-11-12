@@ -22,7 +22,10 @@ class KelasController extends Controller
     {
         return view('admin.classes.form', [
             'kelas' => new Kelas,
-            'teachers' => Teacher::orderBy('name')->pluck('name', 'id'),
+            'teachers' => Teacher::query()
+                ->join('users', 'users.id', '=', 'teachers.user_id')
+                ->orderBy('users.name')
+                ->pluck('users.name', 'teachers.id'),
         ]);
     }
 
@@ -37,7 +40,10 @@ class KelasController extends Controller
     {
         return view('admin.classes.form', [
             'kelas' => $class,
-            'teachers' => Teacher::orderBy('name')->pluck('name', 'id'),
+            'teachers' => Teacher::query()
+                ->join('users', 'users.id', '=', 'teachers.user_id')
+                ->orderBy('users.name')
+                ->pluck('users.name', 'teachers.id'),
         ]);
     }
 

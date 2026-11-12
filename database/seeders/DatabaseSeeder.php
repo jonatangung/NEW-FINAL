@@ -50,7 +50,7 @@ class DatabaseSeeder extends Seeder
 
             $teachers[] = Teacher::updateOrCreate(
                 ['nip' => $data['nip']],
-                ['user_id' => $user->id, 'name' => $data['name']],
+                ['user_id' => $user->id],
             );
         }
 
@@ -73,7 +73,6 @@ class DatabaseSeeder extends Seeder
             $student = Student::updateOrCreate(['nis' => $nis], [
                 'name' => fake()->name(),
                 'class_id' => $kelas->id,
-                'barcode_value' => 'SISWA-'.$nis,
                 'status' => $i <= 28 ? Student::STATUS_AKTIF : Student::STATUS_NONAKTIF,
             ]);
 

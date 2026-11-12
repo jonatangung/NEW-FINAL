@@ -11,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StudentImportService
 {
-    public const HEADERS = ['nis', 'name', 'class_name', 'barcode_value'];
+    public const HEADERS = ['nis', 'name', 'class_name'];
 
     /**
      * @return array{imported: int, failed: array<int, array{row: int, message: string}>}
@@ -42,21 +42,12 @@ class StudentImportService
                     continue;
                 }
 
-                $barcode = blank($data['barcode_value']) ? 'SISWA-'.$data['nis'] : $data['barcode_value'];
-
-                if (Student::where('barcode_value', $barcode)->where('nis', '!=', $data['nis'])->exists()) {
-                    $failed[] = ['row' => $line, 'message' => "Barcode '{$barcode}' sudah dipakai siswa lain."];
-
-                    continue;
-                }
-
                 try {
                     Student::updateOrCreate(
                         ['nis' => $data['nis']],
                         [
                             'name' => $data['name'],
                             'class_id' => $classIds[$data['class_name']],
-                            'barcode_value' => $barcode,
                             'status' => Student::STATUS_AKTIF,
                         ],
                     );
@@ -76,7 +67,7 @@ class StudentImportService
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->fromArray([self::HEADERS], null, 'A1');
-        $sheet->fromArray([['2026090001', 'Nama Siswa Contoh', 'VII-A', 'SISWA-2026090001']], null, 'A2');
+        $sheet->fromArray([['2026090001', 'Nama Siswa Contoh', 'VII-A']], null, 'A2');
 
         return new Xlsx($spreadsheet);
     }
@@ -106,7 +97,7 @@ class StudentImportService
 
             $data = array_combine(
                 self::HEADERS,
-                array_pad(array_slice($values, 0, 4), 4, null),
+                array_pad(array_slice($values, 0, 3), 3, null),
             ) ?? [];
 
             $rows[] = ['row' => $index + 1, 'data' => $data];

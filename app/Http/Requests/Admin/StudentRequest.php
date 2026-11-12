@@ -24,7 +24,6 @@ class StudentRequest extends FormRequest
             'nis' => ['required', 'string', 'max:20', Rule::unique('students', 'nis')->ignore($id)],
             'name' => ['required', 'string', 'max:100'],
             'class_id' => ['required', 'exists:classes,id'],
-            'barcode_value' => ['required', 'string', 'max:50', Rule::unique('students', 'barcode_value')->ignore($id)],
             'status' => ['required', Rule::in([Student::STATUS_AKTIF, Student::STATUS_NONAKTIF])],
             'user_id' => [
                 'nullable',

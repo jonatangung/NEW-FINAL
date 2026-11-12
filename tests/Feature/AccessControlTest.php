@@ -41,8 +41,8 @@ class AccessControlTest extends TestCase
         $this->guru = User::factory()->role('guru')->create();
         $this->guruLain = User::factory()->role('guru')->create();
 
-        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1', 'name' => 'Wali Kelas']);
-        Teacher::create(['user_id' => $this->guruLain->id, 'nip' => 'NIP-2', 'name' => 'Wali Kelas Lain']);
+        $teacher = Teacher::create(['user_id' => $this->guru->id, 'nip' => 'NIP-1']);
+        Teacher::create(['user_id' => $this->guruLain->id, 'nip' => 'NIP-2']);
 
         $kelasA = Kelas::create(['name' => 'VII-A', 'grade' => '7', 'academic_year' => '2026/2027', 'homeroom_teacher_id' => $teacher->id]);
         $kelasB = Kelas::create(['name' => 'VII-B', 'grade' => '7', 'academic_year' => '2026/2027', 'homeroom_teacher_id' => $this->guruLain->teacher->id]);
@@ -55,7 +55,6 @@ class AccessControlTest extends TestCase
             'nis' => 'NIS-A',
             'name' => 'Siswa Binaan',
             'class_id' => $kelasA->id,
-            'barcode_value' => 'BC-A',
         ]);
 
         $this->siswaLain = Student::create([
@@ -63,7 +62,6 @@ class AccessControlTest extends TestCase
             'nis' => 'NIS-B',
             'name' => 'Siswa Kelas Lain',
             'class_id' => $kelasB->id,
-            'barcode_value' => 'BC-B',
         ]);
     }
 
@@ -120,14 +118,14 @@ class AccessControlTest extends TestCase
             'student_id' => $this->siswaBinaan->id,
             'date' => now()->toDateString(),
             'status' => 'hadir',
-            'method' => 'barcode_face',
+            'method' => 'nis_face',
         ]);
 
         $absenOrangLain = Attendance::create([
             'student_id' => $this->siswaLain->id,
             'date' => now()->toDateString(),
             'status' => 'hadir',
-            'method' => 'barcode_face',
+            'method' => 'nis_face',
         ]);
 
         $this->assertTrue($this->akunSiswa->can('view', $absenSendiri));

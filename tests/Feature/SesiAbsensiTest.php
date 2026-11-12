@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Kelas;
 use App\Models\SesiAbsensi;
 use App\Models\Student;
@@ -152,7 +153,7 @@ class SesiAbsensiTest extends TestCase
         $this->assertDatabaseCount('sesi_absensi', 0);
     }
 
-    public function test_a_student_can_only_have_one_attendance_record_per_session(): void
+    public function test_a_student_can_only_have_one_attendance_record_per_day(): void
     {
         $petugas = User::factory()->role('petugas')->create();
         $kelas = Kelas::create([
@@ -164,7 +165,6 @@ class SesiAbsensiTest extends TestCase
             'nis' => 'NIS-001',
             'name' => 'Siswa Uji',
             'class_id' => $kelas->id,
-            'barcode_value' => 'QR-001',
         ]);
         $sesi = SesiAbsensi::create([
             'kelas_id' => $kelas->id,
@@ -175,17 +175,125 @@ class SesiAbsensiTest extends TestCase
             'status' => 'aktif',
         ]);
         $record = [
-            'siswa_id' => $siswa->id,
-            'sesi_id' => $sesi->id,
-            'kelas_id' => $kelas->id,
-            'waktu' => now(),
+            'student_id' => $siswa->id,
+            'date' => today()->toDateString(),
+            'check_in_at' => now(),
             'status' => 'hadir',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
+            'recorded_by' => $petugas->id,
         ];
 
-        DB::table('kehadiran')->insert($record);
+        DB::table('attendances')->insert($record);
 
         $this->expectException(QueryException::class);
 
-        DB::table('kehadiran')->insert($record);
+        DB::table('attendances')->insert($record);
+    }
+
+    public function test_petugas_menerima_notifikasi_kehadiran_dari_sesi_aktifnya(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+        $petugasLain = User::factory()->role('petugas')->create();
+        $kelas = Kelas::create([
+            'name' => 'VII-A',
+            'grade' => '7',
+            'academic_year' => '2026/2027',
+        ]);
+        $siswa = Student::create([
+            'nis' => 'NIS-001',
+            'name' => 'Siswa Uji',
+            'class_id' => $kelas->id,
+        ]);
+        $siswaLain = Student::create([
+            'nis' => 'NIS-002',
+            'name' => 'Siswa Lain',
+            'class_id' => $kelas->id,
+        ]);
+        $sesi = SesiAbsensi::create([
+            'kelas_id' => $kelas->id,
+            'petugas_id' => $petugas->id,
+            'token' => bin2hex(random_bytes(32)),
+            'tanggal' => today(),
+            'expired_at' => now()->addMinutes(15),
+            'status' => 'aktif',
+        ]);
+        $sesiLain = SesiAbsensi::create([
+            'kelas_id' => $kelas->id,
+            'petugas_id' => $petugasLain->id,
+            'token' => bin2hex(random_bytes(32)),
+            'tanggal' => today(),
+            'expired_at' => now()->addMinutes(15),
+            'status' => 'aktif',
+        ]);
+
+        Attendance::create([
+            'student_id' => $siswa->id,
+            'date' => today()->toDateString(),
+            'check_in_at' => now(),
+            'status' => 'hadir',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
+            'recorded_by' => $petugas->id,
+        ]);
+        Attendance::create([
+            'student_id' => $siswaLain->id,
+            'date' => today()->toDateString(),
+            'check_in_at' => now(),
+            'status' => 'hadir',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesiLain->id,
+            'recorded_by' => $petugasLain->id,
+        ]);
+
+        $this->actingAs($petugas)
+            ->getJson(route('petugas.qr-verifikasi.notifikasi'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nama', 'Siswa Uji')
+            ->assertJsonPath('data.0.kelas', 'VII-A');
+
+        $this->actingAs($petugasLain)
+            ->getJson(route('petugas.qr-verifikasi.notifikasi'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
+    public function test_notifikasi_hanya_berisi_sesi_aktif(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+        $kelas = Kelas::create([
+            'name' => 'VII-A',
+            'grade' => '7',
+            'academic_year' => '2026/2027',
+        ]);
+        $siswa = Student::create([
+            'nis' => 'NIS-001',
+            'name' => 'Siswa Uji',
+            'class_id' => $kelas->id,
+        ]);
+        $sesi = SesiAbsensi::create([
+            'kelas_id' => $kelas->id,
+            'petugas_id' => $petugas->id,
+            'token' => bin2hex(random_bytes(32)),
+            'tanggal' => today(),
+            'expired_at' => now()->addMinutes(15),
+            'status' => 'ditutup',
+        ]);
+
+        Attendance::create([
+            'student_id' => $siswa->id,
+            'date' => today()->toDateString(),
+            'check_in_at' => now(),
+            'status' => 'hadir',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
+            'recorded_by' => $petugas->id,
+        ]);
+
+        $this->actingAs($petugas)
+            ->getJson(route('petugas.qr-verifikasi.notifikasi'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 }

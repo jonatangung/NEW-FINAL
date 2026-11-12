@@ -258,7 +258,6 @@ class JabatanGuruTest extends TestCase
         return Teacher::create([
             'user_id' => $user->id,
             'nip' => 'NIP-'.fake()->unique()->numerify('#####'),
-            'name' => 'Guru Uji',
         ]);
     }
 

@@ -31,18 +31,40 @@
       <div class="card">
         <div class="card-body">
           <h5 class="card-title">Sesi {{ $sesi->kelas?->name ?? 'Semua kelas' }}</h5>
-          <p id="statusVerifikasi" class="alert alert-info" role="status">
-            Izinkan penggunaan kamera. Ikuti instruksi untuk berkedip dan menoleh.
-          </p>
 
-          <div id="panelKamera" class="qr-camera mb-3">
-            <video id="kameraVerifikasi" autoplay muted playsinline></video>
+          {{-- Langkah 1: input NIS --}}
+          <div id="panelNis">
+            <p class="text-muted">Masukkan NIS Anda untuk memulai verifikasi kehadiran.</p>
+            <form id="formNis" class="mb-3">
+              <label for="inputNis" class="form-label">NIS</label>
+              <div class="input-group input-group-lg">
+                <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
+                <input type="text" class="form-control" id="inputNis" name="nis" autocomplete="off"
+                  placeholder="Contoh: 2026001" required autofocus>
+                <button class="btn btn-primary" type="submit" id="tombolNis">Lanjut</button>
+              </div>
+            </form>
+            <div id="hasilNis" class="alert alert-danger d-none" role="alert"></div>
+          </div>
+
+          {{-- Langkah 2: kamera + verifikasi wajah --}}
+          <div id="panelWajah" class="d-none">
+            <div id="sapaan" class="alert alert-success py-2"></div>
+            <p id="statusVerifikasi" class="alert alert-info" role="status">
+              Izinkan penggunaan kamera. Arahkan wajah ke kamera dan tahan posisi.
+            </p>
+
+            <div id="panelKamera" class="qr-camera mb-3 d-none">
+              <video id="kameraVerifikasi" autoplay muted playsinline></video>
+            </div>
           </div>
 
           <div id="hasilVerifikasi" class="d-none text-center" role="status">
             <i class="bi bi-check-circle-fill text-success fs-1"></i>
-            <h2 class="h4 mt-2">Kehadiran berhasil</h2>
+            <h2 class="h4 mt-2" id="judulSukses">Selamat datang!</h2>
+            <span id="judulStatus" class="badge bg-success fs-6 mb-2 d-inline-block"></span>
             <p id="namaSiswa" class="mb-0"></p>
+            <p id="detailSiswa" class="text-muted"></p>
           </div>
         </div>
       </div>
@@ -58,21 +80,81 @@
     const video = document.getElementById('kameraVerifikasi');
     const status = document.getElementById('statusVerifikasi');
     const cameraPanel = document.getElementById('panelKamera');
+    const panelNis = document.getElementById('panelNis');
+    const panelWajah = document.getElementById('panelWajah');
+    const formNis = document.getElementById('formNis');
+    const inputNis = document.getElementById('inputNis');
+    const tombolNis = document.getElementById('tombolNis');
+    const hasilNis = document.getElementById('hasilNis');
+    const sapaan = document.getElementById('sapaan');
     const successPanel = document.getElementById('hasilVerifikasi');
     const nameElement = document.getElementById('namaSiswa');
+    const detailElement = document.getElementById('detailSiswa');
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const verificationUrl = @json($verificationUrl);
+    const cekNisUrl = @json($cekNisUrl);
     const modelsUrl = @json($faceModelsUrl);
     let stream = null;
     let scanning = false;
-    let blinkClosed = false;
-    let blinkCompleted = false;
-    let neutralYaw = null;
+    let stableFrames = 0;
+    let nisAktif = null;
+    let namaAktif = null;
+    let siap = false;
 
     function setStatus(message, type) {
       status.textContent = message;
       status.className = 'alert alert-' + type;
     }
+
+    function setHasilNis(pesan) {
+      hasilNis.textContent = pesan;
+      hasilNis.classList.remove('d-none');
+    }
+
+    // Langkah 1: kirim NIS ke server, baru setelah valid baru buka kamera
+    formNis.addEventListener('submit', async function (event) {
+      event.preventDefault();
+
+      const nis = inputNis.value.trim();
+
+      if (nis === '') {
+        inputNis.focus();
+        return;
+      }
+
+      tombolNis.disabled = true;
+      hasilNis.classList.add('d-none');
+
+      try {
+        const response = await fetch(cekNisUrl, {
+          method: 'POST',
+          headers: {
+            'X-CSRF-TOKEN': csrfToken,
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ nis: nis })
+        });
+        const result = await response.json().catch(function () { return null; });
+
+        if (!response.ok || !result || !result.sukses) {
+          setHasilNis((result && (result.pesan || result.message)) || 'NIS tidak dikenali. Periksa kembali.');
+          tombolNis.disabled = false;
+          inputNis.select();
+          return;
+        }
+
+        nisAktif = nis;
+        namaAktif = result.nama;
+        panelNis.classList.add('d-none');
+        panelWajah.classList.remove('d-none');
+        sapaan.textContent = 'Halo, ' + result.nama + '! (' + result.kelas + ')';
+        startCamera();
+      } catch (error) {
+        setHasilNis('Gagal terhubung ke server. Periksa koneksi lalu coba lagi.');
+        tombolNis.disabled = false;
+      }
+    });
 
     function stopCamera() {
       if (stream) {
@@ -83,21 +165,10 @@
     }
 
     function resetLiveness() {
-      blinkClosed = false;
-      blinkCompleted = false;
-      neutralYaw = null;
+      stableFrames = 0;
       scanning = false;
-      setStatus('Arahkan wajah ke kamera, berkedip, lalu menoleh sedikit.', 'info');
+      setStatus('Arahkan wajah ke kamera dan tahan posisi.', 'info');
       window.setTimeout(scanFrame, 250);
-    }
-
-    function distanceBetween(first, second) {
-      return Math.hypot(first.x - second.x, first.y - second.y);
-    }
-
-    function eyeAspectRatio(points) {
-      return (distanceBetween(points[1], points[5]) + distanceBetween(points[2], points[4]))
-        / (2 * distanceBetween(points[0], points[3]));
     }
 
     async function verifyDescriptor(descriptor) {
@@ -113,17 +184,37 @@
             'Accept': 'application/json'
           },
           body: JSON.stringify({
+            nis: nisAktif,
             descriptor: Array.from(descriptor),
             liveness_passed: true
           })
         });
-        const result = await response.json();
+        let result = null;
+
+        try {
+          result = await response.json();
+        } catch (parseError) {
+          setStatus('Respons server tidak valid (HTTP ' + response.status + '). Muat ulang halaman lalu coba lagi.', 'danger');
+          stopCamera();
+
+          return;
+        }
 
         if (result.sukses) {
           nameElement.textContent = result.nama;
-          cameraPanel.classList.add('d-none');
+          detailElement.textContent = 'NIS ' + (result.nis || nisAktif) + ' · Kelas ' + (result.kelas || '-');
+          document.getElementById('judulStatus').textContent = result.status === 'terlambat' ? 'TERLAMBAT' : 'HADIR';
+          document.getElementById('judulStatus').className = 'badge fs-6 ' + (result.status === 'terlambat' ? 'bg-warning text-dark' : 'bg-success');
+          panelWajah.classList.add('d-none');
           successPanel.classList.remove('d-none');
           setStatus(result.pesan, 'success');
+          stopCamera();
+
+          return;
+        }
+
+        if (response.status === 419) {
+          setStatus('Sesi halaman kedaluwarsa. Muat ulang halaman ini lalu scan ulang NIS.', 'danger');
           stopCamera();
 
           return;
@@ -169,7 +260,7 @@
     }
 
     async function scanFrame() {
-      if (scanning) {
+      if (scanning || !siap) {
         return;
       }
 
@@ -180,39 +271,18 @@
         ).withFaceLandmarks().withFaceDescriptor();
 
         if (!detection) {
+          stableFrames = 0;
           setStatus('Wajah belum terdeteksi. Posisikan wajah di tengah kamera.', 'info');
           window.setTimeout(scanFrame, 300);
 
           return;
         }
 
-        const points = detection.landmarks.positions;
-        const leftEyeRatio = eyeAspectRatio(points.slice(36, 42));
-        const rightEyeRatio = eyeAspectRatio(points.slice(42, 48));
-        const eyeRatio = (leftEyeRatio + rightEyeRatio) / 2;
-        const eyeCenter = (points[36].x + points[45].x) / 2;
-        const eyeWidth = Math.max(1, points[45].x - points[36].x);
-        const yaw = (points[30].x - eyeCenter) / eyeWidth;
+        // Wajah harus terdeteksi stabil di beberapa frame berturut-turut (~1 detik)
+        stableFrames += 1;
 
-        if (neutralYaw === null) {
-          neutralYaw = yaw;
-        }
-
-        if (eyeRatio < 0.19) {
-          blinkClosed = true;
-        } else if (blinkClosed && eyeRatio > 0.23) {
-          blinkCompleted = true;
-        }
-
-        if (!blinkCompleted) {
-          setStatus('Berkedip satu kali untuk verifikasi.', 'info');
-          window.setTimeout(scanFrame, 200);
-
-          return;
-        }
-
-        if (Math.abs(yaw - neutralYaw) < 0.12) {
-          setStatus('Berkedip terdeteksi. Sekarang menoleh sedikit ke kiri atau kanan.', 'info');
+        if (stableFrames < 5) {
+          setStatus('Tahan wajah tetap menghadap kamera… (' + stableFrames + '/5)', 'info');
           window.setTimeout(scanFrame, 200);
 
           return;
@@ -229,7 +299,7 @@
       const localHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 
       if (!window.isSecureContext && !localHost) {
-        setStatus('Kamera hanya dapat digunakan melalui HTTPS.', 'danger');
+        setStatus('Kamera hanya dapat digunakan melalui HTTPS atau localhost.', 'danger');
 
         return;
       }
@@ -253,6 +323,8 @@
         });
         video.srcObject = stream;
         await video.play();
+        cameraPanel.classList.remove('d-none');
+        siap = true;
         resetLiveness();
       } catch (error) {
         setStatus('Kamera/model wajah gagal dimuat. Pastikan izin kamera aktif dan akses memakai HTTPS.', 'danger');
@@ -261,7 +333,6 @@
     }
 
     window.addEventListener('beforeunload', stopCamera);
-    startCamera();
   });
 </script>
 @endpush

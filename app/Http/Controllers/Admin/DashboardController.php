@@ -31,7 +31,7 @@ class DashboardController extends Controller
             'jumlahGuru' => Teacher::count(),
             'jumlahKelas' => Kelas::count(),
             'today' => $today,
-            'belumWajah' => Student::active()->whereNull('face_enrolled_at')->count(),
+            'belumWajah' => Student::active()->whereDoesntHave('faceSamples')->count(),
             'logGagal' => AttendanceLog::where('result', '!=', 'success')
                 ->with('student')
                 ->latest('id')

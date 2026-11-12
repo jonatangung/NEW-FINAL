@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Petugas;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
 use App\Models\Kelas;
 use App\Models\SesiAbsensi;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -67,6 +69,35 @@ class SesiAbsensiController extends Controller
 
         return redirect()->route('petugas.qr-verifikasi.index')
             ->with('success', 'Sesi QR verifikasi berhasil dibuat.');
+    }
+
+    // Endpoint polling: kehadiran terbaru dari sesi aktif milik petugas ini
+    public function notifikasi(Request $request): JsonResponse
+    {
+        $attendances = Attendance::query()
+            ->whereNotNull('sesi_absensi_id')
+            ->whereHas('sesiAbsensi', fn ($q) => $q
+                ->where('petugas_id', $request->user()->id)
+                ->where('status', 'aktif')
+                ->where('expired_at', '>', now()))
+            ->with(['student.kelas', 'sesiAbsensi'])
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->sortBy('id')
+            ->values()
+            ->map(fn (Attendance $a) => [
+                'id' => $a->id,
+                'nama' => $a->student?->name ?? '—',
+                'kelas' => $a->student?->kelas?->name ?? $a->sesiAbsensi?->kelas?->name ?? '—',
+                'status' => $a->status,
+                'waktu' => $a->check_in_at?->format('H:i:s') ?? '-',
+            ]);
+
+        return response()->json([
+            'data' => $attendances,
+            'max_id' => $attendances->max('id') ?? 0,
+        ]);
     }
 
     public function close(Request $request, int $sesiAbsensi): RedirectResponse

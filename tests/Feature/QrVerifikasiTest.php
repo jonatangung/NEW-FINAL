@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\Kehadiran;
+use App\Models\Attendance;
 use App\Models\Kelas;
 use App\Models\SesiAbsensi;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Models\StudentFaceSample;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -44,7 +45,58 @@ class QrVerifikasiTest extends TestCase
             ->assertGone();
     }
 
-    public function test_matching_face_creates_attendance_for_the_student_in_the_selected_class(): void
+    public function test_cek_nis_mengembalikan_nama_siswa_yang_valid(): void
+    {
+        $kelas = $this->createClass();
+        $siswa = $this->createStudent($kelas, 'Siswa Uji');
+        $sesi = $this->createSession($kelas);
+
+        $this->postJson(route('qr-verifikasi.cek-nis', $sesi->token), ['nis' => $siswa->nis])
+            ->assertOk()
+            ->assertJsonPath('sukses', true)
+            ->assertJsonPath('nama', 'Siswa Uji');
+    }
+
+    public function test_cek_nis_menolak_nis_yang_tidak_dikenal(): void
+    {
+        $kelas = $this->createClass();
+        $this->createStudent($kelas);
+        $sesi = $this->createSession($kelas);
+
+        $this->postJson(route('qr-verifikasi.cek-nis', $sesi->token), ['nis' => 'NIS-SALAH'])
+            ->assertUnprocessable()
+            ->assertJsonPath('sukses', false);
+    }
+
+    public function test_cek_nis_menolak_siswa_di_luar_kelas_sesi(): void
+    {
+        $kelasSesi = $this->createClass('VII-A');
+        $kelasLain = $this->createClass('VII-B');
+        $siswaLain = $this->createStudent($kelasLain);
+        $sesi = $this->createSession($kelasSesi);
+
+        $this->postJson(route('qr-verifikasi.cek-nis', $sesi->token), ['nis' => $siswaLain->nis])
+            ->assertUnprocessable()
+            ->assertJsonPath('sukses', false);
+    }
+
+    public function test_cek_nis_menolak_siswa_tanpa_sampel_wajah(): void
+    {
+        $kelas = $this->createClass();
+        $siswa = Student::create([
+            'nis' => 'NIS-TANPA-WAJAH',
+            'name' => 'Siswa Tanpa Wajah',
+            'class_id' => $kelas->id,
+            'status' => 'aktif',
+        ]);
+        $sesi = $this->createSession($kelas);
+
+        $this->postJson(route('qr-verifikasi.cek-nis', $sesi->token), ['nis' => $siswa->nis])
+            ->assertUnprocessable()
+            ->assertJsonPath('sukses', false);
+    }
+
+    public function test_matching_face_creates_attendance_for_the_nis_owner(): void
     {
         $this->travelTo('2026-11-11 07:10:00');
         Setting::set('batas_terlambat', '07:15');
@@ -52,17 +104,18 @@ class QrVerifikasiTest extends TestCase
         $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
 
-        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload())
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload($siswa->nis))
             ->assertOk()
             ->assertJsonPath('sukses', true)
             ->assertJsonPath('nama', $siswa->name);
 
-        $this->assertDatabaseHas('kehadiran', [
-            'siswa_id' => $siswa->id,
-            'sesi_id' => $sesi->id,
-            'kelas_id' => $kelas->id,
-            'waktu' => '2026-11-11 07:10:00',
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $siswa->id,
+            'date' => '2026-11-11 00:00:00',
+            'check_in_at' => '2026-11-11 07:10:00',
             'status' => 'hadir',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
         ]);
     }
 
@@ -74,59 +127,96 @@ class QrVerifikasiTest extends TestCase
         $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
 
-        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload())
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload($siswa->nis))
             ->assertOk()
             ->assertJsonPath('sukses', true);
 
-        $this->assertDatabaseHas('kehadiran', [
-            'siswa_id' => $siswa->id,
-            'sesi_id' => $sesi->id,
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $siswa->id,
             'status' => 'terlambat',
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
         ]);
     }
 
-    public function test_students_outside_the_session_class_cannot_be_matched(): void
+    public function test_store_rejects_unknown_nis_even_with_matching_face(): void
     {
-        $kelasSesi = $this->createClass('VII-A');
-        $kelasLain = $this->createClass('VII-B');
-        $siswaKelasLain = $this->createStudent($kelasLain);
-        $sesi = $this->createSession($kelasSesi);
+        $kelas = $this->createClass();
+        $this->createStudent($kelas);
+        $sesi = $this->createSession($kelas);
 
-        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload())
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload('NIS-SALAH'))
             ->assertOk()
             ->assertJsonPath('sukses', false)
             ->assertJsonPath('percobaan_tersisa', 4);
 
-        $this->assertDatabaseMissing('kehadiran', [
-            'siswa_id' => $siswaKelasLain->id,
-            'sesi_id' => $sesi->id,
+        $this->assertDatabaseCount('attendances', 0);
+    }
+
+    public function test_face_of_another_student_does_not_match_the_nis_owner(): void
+    {
+        $kelas = $this->createClass();
+        $siswaA = $this->createStudent($kelas, 'Siswa A');
+        $siswaB = $this->createStudent($kelas, 'Siswa B');
+        $sesi = $this->createSession($kelas);
+
+        // Wajah siswa B (descriptor 0.9) tidak boleh membuat absensi untuk NIS siswa A
+        StudentFaceSample::where('student_id', $siswaB->id)->update([
+            'descriptor' => json_encode(array_fill(0, 128, 0.9)),
+        ]);
+
+        $this->postJson(
+            route('qr-verifikasi.store', $sesi->token),
+            $this->verificationPayload($siswaA->nis, array_fill(0, 128, 0.9))
+        )
+            ->assertOk()
+            ->assertJsonPath('sukses', false);
+
+        $this->assertDatabaseMissing('attendances', ['student_id' => $siswaA->id]);
+        $this->assertDatabaseMissing('attendances', ['student_id' => $siswaB->id]);
+    }
+
+    public function test_students_outside_the_session_class_cannot_be_verified(): void
+    {
+        $kelasSesi = $this->createClass('VII-A');
+        $kelasLain = $this->createClass('VII-B');
+        $siswaLain = $this->createStudent($kelasLain);
+        $sesi = $this->createSession($kelasSesi);
+
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload($siswaLain->nis))
+            ->assertOk()
+            ->assertJsonPath('sukses', false)
+            ->assertJsonPath('percobaan_tersisa', 4);
+
+        $this->assertDatabaseMissing('attendances', [
+            'student_id' => $siswaLain->id,
         ]);
     }
 
-    public function test_session_for_all_classes_can_match_students_from_any_class(): void
+    public function test_session_for_all_classes_can_verify_students_from_any_class(): void
     {
         $kelas = $this->createClass('VII-B');
         $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession(null);
 
-        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload())
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload($siswa->nis))
             ->assertOk()
             ->assertJsonPath('sukses', true)
             ->assertJsonPath('nama', $siswa->name);
 
-        $this->assertDatabaseHas('kehadiran', [
-            'siswa_id' => $siswa->id,
-            'sesi_id' => $sesi->id,
-            'kelas_id' => $kelas->id,
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $siswa->id,
+            'method' => 'qr_face',
+            'sesi_absensi_id' => $sesi->id,
         ]);
     }
 
-    public function test_failed_verification_is_limited_to_five_attempts_per_session(): void
+    public function test_failed_verification_is_limited_to_five_attempts_per_nis(): void
     {
         $kelas = $this->createClass();
-        $this->createStudent($kelas);
+        $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
-        $wrongPayload = $this->verificationPayload(array_fill(0, 128, 0.9));
+        $wrongPayload = $this->verificationPayload($siswa->nis, array_fill(0, 128, 0.9));
 
         for ($attempt = 1; $attempt <= 5; $attempt++) {
             $response = $this->postJson(route('qr-verifikasi.store', $sesi->token), $wrongPayload)
@@ -138,7 +228,25 @@ class QrVerifikasiTest extends TestCase
             ->assertTooManyRequests()
             ->assertJsonPath('percobaan_tersisa', 0);
 
-        $this->assertDatabaseCount('kehadiran', 0);
+        $this->assertDatabaseCount('attendances', 0);
+    }
+
+    public function test_attempts_are_counted_per_nis_not_per_session(): void
+    {
+        $kelas = $this->createClass();
+        $siswaA = $this->createStudent($kelas, 'Siswa A');
+        $siswaB = $this->createStudent($kelas, 'Siswa B');
+        $sesi = $this->createSession($kelas);
+        $wrongPayloadA = $this->verificationPayload($siswaA->nis, array_fill(0, 128, 0.9));
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->postJson(route('qr-verifikasi.store', $sesi->token), $wrongPayloadA);
+        }
+
+        // NIS lain masih punya jatah percobaan sendiri
+        $this->postJson(route('qr-verifikasi.store', $sesi->token), $this->verificationPayload($siswaB->nis, array_fill(0, 128, 0.9)))
+            ->assertOk()
+            ->assertJsonPath('percobaan_tersisa', 4);
     }
 
     public function test_duplicate_attendance_is_rejected_without_creating_another_record(): void
@@ -146,7 +254,7 @@ class QrVerifikasiTest extends TestCase
         $kelas = $this->createClass();
         $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
-        $payload = $this->verificationPayload();
+        $payload = $this->verificationPayload($siswa->nis);
 
         $this->postJson(route('qr-verifikasi.store', $sesi->token), $payload)
             ->assertOk()
@@ -156,18 +264,18 @@ class QrVerifikasiTest extends TestCase
             ->assertConflict()
             ->assertJsonPath('sukses', false);
 
-        $this->assertSame(1, Kehadiran::query()
-            ->where('siswa_id', $siswa->id)
-            ->where('sesi_id', $sesi->id)
+        $this->assertSame(1, Attendance::query()
+            ->where('student_id', $siswa->id)
+            ->where('sesi_absensi_id', $sesi->id)
             ->count());
     }
 
     public function test_invalid_descriptor_is_rejected_before_it_counts_as_an_attempt(): void
     {
         $kelas = $this->createClass();
-        $this->createStudent($kelas);
+        $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
-        $payload = $this->verificationPayload();
+        $payload = $this->verificationPayload($siswa->nis);
         $payload['descriptor'] = array_fill(0, 127, 0.0);
 
         $this->postJson(route('qr-verifikasi.store', $sesi->token), $payload)
@@ -176,7 +284,7 @@ class QrVerifikasiTest extends TestCase
 
         $this->postJson(
             route('qr-verifikasi.store', $sesi->token),
-            $this->verificationPayload(array_fill(0, 128, 0.9))
+            $this->verificationPayload($siswa->nis, array_fill(0, 128, 0.9))
         )
             ->assertOk()
             ->assertJsonPath('percobaan_tersisa', 4);
@@ -185,24 +293,25 @@ class QrVerifikasiTest extends TestCase
     public function test_liveness_failure_consumes_one_attempt_without_saving_attendance(): void
     {
         $kelas = $this->createClass();
-        $this->createStudent($kelas);
+        $siswa = $this->createStudent($kelas);
         $sesi = $this->createSession($kelas);
-        $payload = $this->verificationPayload();
+        $payload = $this->verificationPayload($siswa->nis);
         $payload['liveness_passed'] = false;
 
         $this->postJson(route('qr-verifikasi.store', $sesi->token), $payload)
             ->assertOk()
             ->assertJsonPath('percobaan_tersisa', 4);
 
-        $this->assertDatabaseCount('kehadiran', 0);
+        $this->assertDatabaseCount('attendances', 0);
     }
 
     /**
-     * @return array{descriptor: array<int, float>, liveness_passed: bool}
+     * @return array{nis: string, descriptor: array<int, float>, liveness_passed: bool}
      */
-    private function verificationPayload(?array $descriptor = null): array
+    private function verificationPayload(string $nis, ?array $descriptor = null): array
     {
         return [
+            'nis' => $nis,
             'descriptor' => $descriptor ?? array_fill(0, 128, 0.0),
             'liveness_passed' => true,
         ];
@@ -219,19 +328,22 @@ class QrVerifikasiTest extends TestCase
 
     private function createStudent(Kelas $kelas, string $name = 'Siswa Uji'): Student
     {
-        return Student::create([
+        $student = Student::create([
             'nis' => 'NIS-'.fake()->unique()->numerify('#####'),
             'name' => $name,
             'class_id' => $kelas->id,
-            'barcode_value' => 'QR-'.fake()->unique()->numerify('#####'),
-            'face_descriptors' => [
-                array_fill(0, 128, 0.0),
-                array_fill(0, 128, 0.01),
-                array_fill(0, 128, -0.01),
-            ],
-            'face_enrolled_at' => now(),
             'status' => 'aktif',
         ]);
+
+        foreach ([0.0, 0.01, -0.01] as $urut => $offset) {
+            StudentFaceSample::create([
+                'student_id' => $student->id,
+                'urut' => $urut,
+                'descriptor' => array_fill(0, 128, $offset),
+            ]);
+        }
+
+        return $student;
     }
 
     /**

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Kelas;
 use App\Models\Student;
+use App\Models\StudentFaceSample;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FaceEnrollmentController extends Controller
 {
@@ -22,7 +24,10 @@ class FaceEnrollmentController extends Controller
 
         if ($request->class_id) {
             $kelas = Kelas::find($request->class_id);
-            $siswa = Student::where('class_id', $kelas->id)->orderBy('name')->get();
+            $siswa = Student::where('class_id', $kelas->id)
+                ->withCount('faceSamples')
+                ->orderBy('name')
+                ->get();
         }
 
         return view('admin.face-enrollment.index', compact('daftarKelas', 'kelas', 'siswa'));
@@ -31,7 +36,7 @@ class FaceEnrollmentController extends Controller
     // Halaman pendaftaran wajah untuk satu siswa
     public function edit(Student $student)
     {
-        $jumlahSampel = is_array($student->face_descriptors) ? count($student->face_descriptors) : 0;
+        $jumlahSampel = $student->faceSamples()->count();
 
         return view('admin.face-enrollment.enroll', compact('student', 'jumlahSampel'));
     }
@@ -45,9 +50,17 @@ class FaceEnrollmentController extends Controller
             'sampel.*.*' => 'numeric',
         ]);
 
-        $student->face_descriptors = $request->sampel;
-        $student->face_enrolled_at = now();
-        $student->save();
+        DB::transaction(function () use ($request, $student) {
+            $student->faceSamples()->delete();
+
+            foreach (array_values($request->sampel) as $urut => $descriptor) {
+                StudentFaceSample::create([
+                    'student_id' => $student->id,
+                    'urut' => $urut,
+                    'descriptor' => $descriptor,
+                ]);
+            }
+        });
 
         return response()->json([
             'sukses' => true,
@@ -56,12 +69,10 @@ class FaceEnrollmentController extends Controller
         ]);
     }
 
-    // Mengosongkan descriptor dan tanggal pendaftaran wajah siswa
+    // Menghapus seluruh sampel wajah siswa
     public function destroy(Student $student)
     {
-        $student->face_descriptors = null;
-        $student->face_enrolled_at = null;
-        $student->save();
+        $student->faceSamples()->delete();
 
         return redirect()->route('admin.face-enrollment.index', ['class_id' => $student->class_id])
             ->with('success', 'Data wajah '.$student->name.' telah dihapus.');

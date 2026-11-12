@@ -33,7 +33,6 @@ class TeacherRequest extends FormRequest
                 Rule::exists('users', 'id')->where('role', 'guru'),
             ],
             'nip' => ['required', 'string', 'max:30', Rule::unique('teachers', 'nip')->ignore($id)],
-            'name' => ['required', 'string', 'max:100'],
             'jabatan_ids' => ['array'],
             'jabatan_ids.*' => [
                 'integer',
