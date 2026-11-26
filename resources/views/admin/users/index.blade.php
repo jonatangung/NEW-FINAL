@@ -52,6 +52,11 @@
                 @else
                   <span class="badge bg-secondary">Nonaktif</span>
                 @endif
+                @if ($user->is_online)
+                  <span class="badge bg-info text-dark">Online</span>
+                @else
+                  <span class="badge bg-light text-dark border">Offline</span>
+                @endif
               </td>
               <td class="text-end">
                 <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>

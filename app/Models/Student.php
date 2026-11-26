@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['user_id', 'nis', 'name', 'class_id', 'status'])]
+#[Fillable(['user_id', 'nis', 'name', 'class_id', 'status', 'is_online'])]
 class Student extends Model
 {
     public const STATUS_AKTIF = 'aktif';
@@ -20,6 +20,13 @@ class Student extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_online' => 'boolean',
+        ];
     }
 
     public function kelas(): BelongsTo
