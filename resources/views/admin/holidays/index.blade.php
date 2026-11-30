@@ -19,7 +19,7 @@
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="card-title mb-0">Daftar Hari Libur</h5>
         @if (auth()->user()->hasRole('admin'))
-          <a href="{{ route('admin.holidays.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Hari Libur</a>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahLibur"><i class="bi bi-plus-lg"></i> Tambah Hari Libur</button>
         @endif
       </div>
 
@@ -55,4 +55,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahLibur" tabindex="-1" aria-labelledby="modalTambahLiburLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahLiburLabel"><i class="bi bi-calendar-plus text-primary me-2"></i>Tambah Hari Libur</h5>
+          <p class="modal-subtitle">Isi data hari libur baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.holidays._form', ['holiday' => new \App\Models\Holiday, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahLibur')).show();
+  });
+</script>
+@endif
 @endsection

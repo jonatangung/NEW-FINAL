@@ -51,7 +51,8 @@
           <button class="btn btn-primary btn-sm" type="submit">Terapkan</button>
           <a href="{{ route('siswa.reports.index') }}" class="btn btn-secondary btn-sm">Reset</a>
           <button type="button" class="btn btn-outline-dark btn-sm" onclick="window.print()">Cetak</button>
-          <a href="{{ route('siswa.reports.export') }}" class="btn btn-success btn-sm">Ekspor Excel</a>
+          <a href="{{ route('siswa.reports.export', request()->query()) }}" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+          <a href="{{ route('siswa.reports.export-pdf', request()->query()) }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
         </div>
       </form>
     </div>
@@ -86,6 +87,7 @@
               <th>NIS</th>
               <th>Nama</th>
               <th>Kelas</th>
+              <th>Tgl Masuk</th>
               <th>Hadir</th>
               <th>Terlambat</th>
               <th>Izin</th>
@@ -110,6 +112,7 @@
                 <td>{{ $r['nis'] }}</td>
                 <td>{{ $r['name'] }}</td>
                 <td>{{ $r['kelas'] }}</td>
+                <td class="text-nowrap">{{ $r['tanggal_masuk'] ?? '-' }}</td>
                 <td>{{ $r['hadir'] }}</td>
                 <td>{{ $r['terlambat'] }}</td>
                 <td>{{ $r['izin'] }}</td>
@@ -134,9 +137,12 @@
   new ApexCharts(document.querySelector("#chartTren"), {
     series: [{ name: "Kehadiran", data: @json($trenData) }],
     chart: { type: 'line', height: 300 },
-    xaxis: { categories: @json($trenLabels) },
-    yaxis: { min: 0, max: 100 },
-    stroke: { curve: 'smooth' }
+    colors: ["#F97316"],
+    stroke: { curve: 'smooth', width: 3 },
+    xaxis: { categories: @json($trenLabels), labels: { style: { colors: "#8A7466", fontSize: "12px" } } },
+    yaxis: { min: 0, max: 100, labels: { style: { colors: "#8A7466", fontSize: "12px" } } },
+    grid: { borderColor: "#F3E3D3", strokeDashArray: 4 },
+    tooltip: { theme: "light" }
   }).render();
 </script>
 @endpush

@@ -9,8 +9,14 @@ class TeacherRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
+        $jabatanIds = $this->input('jabatan_ids', []);
+
+        if ($this->has('jabatan_id')) {
+            $jabatanIds = [$this->input('jabatan_id')];
+        }
+
         $this->merge([
-            'jabatan_ids' => $this->input('jabatan_ids', []),
+            'jabatan_ids' => array_values(array_filter($jabatanIds)),
         ]);
     }
 

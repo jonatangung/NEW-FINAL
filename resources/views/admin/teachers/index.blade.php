@@ -19,7 +19,7 @@
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="card-title mb-0">Daftar Guru</h5>
         @if (auth()->user()->hasRole('admin'))
-          <a href="{{ route('admin.teachers.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Guru</a>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahGuru"><i class="bi bi-plus-lg"></i> Tambah Guru</button>
         @endif
       </div>
 
@@ -61,4 +61,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahGuru" tabindex="-1" aria-labelledby="modalTambahGuruLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahGuruLabel"><i class="bi bi-person-badge text-primary me-2"></i>Tambah Guru</h5>
+          <p class="modal-subtitle">Isi data guru baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.teachers._form', ['teacher' => new \App\Models\Teacher, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahGuru')).show();
+  });
+</script>
+@endif
 @endsection

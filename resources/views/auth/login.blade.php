@@ -10,8 +10,8 @@
 
         <div class="d-flex justify-content-center py-4">
           <a href="{{ url('/') }}" class="logo d-flex align-items-center w-auto">
-            <img src="{{ asset('assets/img/logo.png') }}" alt="">
-            <span class="d-none d-lg-block">{{ config('app.name') }}</span>
+            <span class="brand-logo"><i class="bi bi-mortarboard-fill"></i></span>
+            <span class="d-none d-lg-block ms-2">{{ config('app.name') }}</span>
           </a>
         </div><!-- End Logo -->
 

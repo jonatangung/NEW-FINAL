@@ -21,7 +21,7 @@
         @if (auth()->user()->hasRole('admin'))
           <div>
             <a href="{{ route('admin.students.import') }}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel"></i> Import Excel</a>
-            <a href="{{ route('admin.students.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Siswa</a>
+            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahSiswa"><i class="bi bi-plus-lg"></i> Tambah Siswa</button>
           </div>
         @endif
       </div>
@@ -33,8 +33,8 @@
         <div class="col-md-3">
           <select name="class_id" class="form-select form-select-sm">
             <option value="">Semua kelas</option>
-            @foreach ($classes as $kelas)
-              <option value="{{ $kelas->id }}" @selected(request('class_id') == $kelas->id)>{{ $kelas->name }}</option>
+            @foreach ($classes as $id => $name)
+              <option value="{{ $id }}" @selected((string) request('class_id') === (string) $id)>{{ $name }}</option>
             @endforeach
           </select>
         </div>
@@ -95,4 +95,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahSiswa" tabindex="-1" aria-labelledby="modalTambahSiswaLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahSiswaLabel"><i class="bi bi-person-plus text-primary me-2"></i>Tambah Siswa</h5>
+          <p class="modal-subtitle">Isi data siswa baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.students._form', ['student' => new \App\Models\Student, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahSiswa')).show();
+  });
+</script>
+@endif
 @endsection

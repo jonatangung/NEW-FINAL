@@ -76,10 +76,10 @@
           <div class="d-grid gap-2">
             <a href="{{ route('scan.station') }}" class="btn btn-primary btn-sm"><i class="bi bi-upc-scan me-1"></i> Buka Scan Station</a>
             <a href="{{ route('admin.students.create') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-plus me-1"></i> Tambah Siswa</a>
-            <a href="{{ route('admin.students.import') }}" class="btn btn-outline-success btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Import Siswa (Excel)</a>
-            <a href="{{ route('admin.classes.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-door-closed me-1"></i> Atur Kelas &amp; Wali</a>
-            <a href="{{ route('admin.holidays.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-calendar-event me-1"></i> Atur Hari Libur</a>
-            <a href="{{ route('admin.settings.edit') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-gear me-1"></i> Pengaturan Jam &amp; Threshold</a>
+            <a href="{{ route('admin.students.import') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i> Import Siswa (Excel)</a>
+            <a href="{{ route('admin.classes.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-door-closed me-1"></i> Atur Kelas &amp; Wali</a>
+            <a href="{{ route('admin.holidays.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-calendar-event me-1"></i> Atur Hari Libur</a>
+            <a href="{{ route('admin.settings.edit') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-gear me-1"></i> Pengaturan Jam &amp; Threshold</a>
           </div>
         </div>
       </div>
@@ -137,11 +137,22 @@
     series: [{ name: "Kehadiran", data: @json($trend['values']) }],
     chart: { height: 320, type: "area", toolbar: { show: false } },
     dataLabels: { enabled: false },
-    stroke: { curve: "smooth", width: 3 },
-    xaxis: { categories: @json($trend['labels']) },
-    yaxis: { min: 0, max: 100, labels: { formatter: (v) => v + "%" } },
-    tooltip: { y: { formatter: (v) => (v === null ? "Tidak ada data" : v + "%") } },
-    colors: ["#4154f1"]
+    stroke: { curve: "smooth", width: 3, colors: ["#F97316"] },
+    fill: {
+      type: "gradient",
+      gradient: { shade: "light", type: "vertical", opacityFrom: 0.35, opacityTo: 0.02, colorStops: [{ offset: 0, color: "#F97316", opacity: 0.35 }, { offset: 100, color: "#FFF7ED", opacity: 0 }] }
+    },
+    colors: ["#F97316"],
+    grid: { borderColor: "#F3E3D3", strokeDashArray: 4 },
+    xaxis: {
+      categories: @json($trend['labels']),
+      labels: { style: { colors: "#8A7466", fontSize: "12px" } }
+    },
+    yaxis: {
+      min: 0, max: 100,
+      labels: { style: { colors: "#8A7466", fontSize: "12px" }, formatter: (v) => v + "%" }
+    },
+    tooltip: { theme: "light", y: { formatter: (v) => (v === null ? "Tidak ada data" : v + "%") } }
   }).render();
 </script>
 @endpush

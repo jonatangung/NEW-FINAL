@@ -183,6 +183,69 @@ class ReportService
     }
 
     /**
+     * Rekap per siswa lengkap (sama dengan tabel "Rekap per Siswa"):
+     * NIS, nama, kelas, status kehadiran, metode scan, dan persentase.
+     * Dipakai bersama oleh halaman laporan, export Excel, dan export PDF
+     * supaya ketiganya selalu berisi data yang sama.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, hari_efektif: int}
+     */
+    public function studentRowsDetail(Carbon $from, Carbon $to, ?int $classId = null, ?int $studentId = null, ?string $cari = null): array
+    {
+        $end = $this->effectiveEnd($to);
+        $days = $this->hariEfektif($from, $to);
+
+        $agg = Attendance::query()
+            ->join('students', 'students.id', '=', 'attendances.student_id')
+            ->whereBetween('attendances.date', [$from->toDateString(), $end->toDateString()])
+            ->when($classId, fn ($q) => $q->where('students.class_id', $classId))
+            ->when($studentId, fn ($q) => $q->where('students.id', $studentId))
+            ->when($cari, fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('students.name', 'like', '%'.$cari.'%')
+                ->orWhere('students.nis', 'like', '%'.$cari.'%')))
+            ->groupBy('students.id')
+            ->selectRaw('students.id as student_id, students.nis, students.name, '
+                .$this->statusSums().', '
+                ."SUM(CASE WHEN attendances.method IN ('nis_face', 'qr_face') THEN 1 ELSE 0 END) as scan_wajah, "
+                ."SUM(CASE WHEN attendances.method = 'manual' THEN 1 ELSE 0 END) as manual_count")
+            ->get()
+            ->keyBy('student_id');
+
+        $rows = Student::active()
+            ->with('kelas:id,name')
+            ->when($classId, fn ($q) => $q->where('class_id', $classId))
+            ->when($studentId, fn ($q) => $q->where('id', $studentId))
+            ->when($cari, fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('name', 'like', '%'.$cari.'%')
+                ->orWhere('nis', 'like', '%'.$cari.'%')))
+            ->orderBy('name')
+            ->get(['id', 'nis', 'name', 'class_id', 'tanggal_masuk'])
+            ->map(function (Student $student) use ($agg, $days) {
+                $a = $agg->get($student->id);
+                $hadir = $a ? (int) $a->hadir : 0;
+                $terlambat = $a ? (int) $a->terlambat : 0;
+
+                return [
+                    'nis' => $student->nis,
+                    'name' => $student->name,
+                    'kelas' => $student->kelas ? $student->kelas->name : '-',
+                    'tanggal_masuk' => $student->tanggal_masuk?->format('d/m/Y H:i') ?? '-',
+                    'hadir' => $hadir,
+                    'terlambat' => $terlambat,
+                    'izin' => $a ? (int) $a->izin : 0,
+                    'sakit' => $a ? (int) $a->sakit : 0,
+                    'alpha' => $a ? (int) $a->alpha : 0,
+                    'scan_wajah' => $a ? (int) $a->scan_wajah : 0,
+                    'manual' => $a ? (int) $a->manual_count : 0,
+                    'persen' => $days > 0 ? round(($hadir + $terlambat) / $days * 100, 1) : null,
+                ];
+            })
+            ->all();
+
+        return ['rows' => $rows, 'hari_efektif' => $days];
+    }
+
+    /**
      * Peta tanggal => status untuk satu siswa (kalender).
      */
     public function attendanceMap(int $studentId, Carbon $from, Carbon $to): Collection

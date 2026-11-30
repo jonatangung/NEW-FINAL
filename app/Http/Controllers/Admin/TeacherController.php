@@ -21,6 +21,9 @@ class TeacherController extends Controller
                 ->select('teachers.*')
                 ->with('user', 'homeroomClasses', 'jabatanGuru')
                 ->get(),
+            'candidateUsers' => $this->candidateUsers(),
+            'jabatanAktif' => JabatanGuru::query()->where('aktif', true)->orderBy('nama')->get(),
+            'jabatanNonaktifTerpilih' => collect(),
         ]);
     }
 

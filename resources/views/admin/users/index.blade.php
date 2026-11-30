@@ -18,7 +18,7 @@
     <div class="card-body">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="card-title mb-0">Daftar Pengguna</h5>
-        <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Pengguna</a>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahUser"><i class="bi bi-plus-lg"></i> Tambah Pengguna</button>
       </div>
 
       <form method="GET" class="row g-2 mb-3">
@@ -77,4 +77,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahUser" tabindex="-1" aria-labelledby="modalTambahUserLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahUserLabel"><i class="bi bi-person-plus text-primary me-2"></i>Tambah Pengguna</h5>
+          <p class="modal-subtitle">Isi data pengguna baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.users._form', ['user' => new \App\Models\User, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahUser')).show();
+  });
+</script>
+@endif
 @endsection

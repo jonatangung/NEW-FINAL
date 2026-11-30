@@ -163,8 +163,8 @@ class DashboardTest extends TestCase
     {
         $response = $this->actingAs($this->akunSiswa)->post('/siswa/izin-sakit', [
             'type' => 'izin',
-            'date_from' => '2026-11-11',
-            'date_to' => '2026-11-12',
+            'date_from' => now()->subDay()->toDateString(),
+            'date_to' => now()->toDateString(),
             'reason' => 'Acara keluarga',
         ]);
 
@@ -247,6 +247,211 @@ class DashboardTest extends TestCase
             ->assertSee(route('admin.izin-sakit.attachment', $pengajuan->id))
             ->assertSee(route('admin.leave-requests.setujui', $pengajuan->id))
             ->assertSee(route('admin.leave-requests.tolak', $pengajuan->id));
+    }
+
+    public function test_admin_menyetujui_izin_menyimpan_catatan_dan_menampilkannya(): void
+    {
+        $pengajuan = LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-11-11',
+            'date_to' => '2026-11-11',
+            'type' => 'izin',
+            'reason' => 'Acara keluarga',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.leave-requests.setujui', $pengajuan->id), [
+                'review_note' => 'Disetujui, silakan hadir tepat waktu.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('leave_requests', [
+            'id' => $pengajuan->id,
+            'status' => 'approved',
+            'review_note' => 'Disetujui, silakan hadir tepat waktu.',
+            'reviewed_by' => $this->admin->id,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.leave-requests.index'))
+            ->assertOk()
+            ->assertSee('Disetujui, silakan hadir tepat waktu.')
+            ->assertSee('Berhasil');
+
+        $this->actingAs($this->akunSiswa)
+            ->get(route('siswa.leave-requests.index'))
+            ->assertOk()
+            ->assertSee('Disetujui, silakan hadir tepat waktu.');
+    }
+
+    public function test_admin_menyetujui_izin_membuat_absensi_tanggal_mendatang_dengan_catatan(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 08:00:00'));
+
+        $pengajuan = LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-12-01',
+            'date_to' => '2026-12-02',
+            'type' => 'izin',
+            'reason' => 'Acara keluarga',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.leave-requests.setujui', $pengajuan->id), [
+                'review_note' => 'Disetujui, izin dua hari.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->siswa->id,
+            'date' => '2026-12-01 00:00:00',
+            'status' => 'izin',
+            'method' => 'manual',
+            'note' => 'Disetujui, izin dua hari.',
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->siswa->id,
+            'date' => '2026-12-02 00:00:00',
+            'status' => 'izin',
+            'method' => 'manual',
+            'note' => 'Disetujui, izin dua hari.',
+        ]);
+        $this->assertDatabaseCount('attendances', 2);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.attendances.index', ['tanggal' => '2026-12-01']))
+            ->assertOk()
+            ->assertSee('Siswa Uji Coba')
+            ->assertSee('>Izin</span>', false)
+            ->assertSee('Disetujui, izin dua hari.');
+    }
+
+    public function test_admin_menyetujui_izin_menimpa_absensi_hadir_yang_sudah_ada(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 08:00:00'));
+
+        Attendance::create([
+            'student_id' => $this->siswa->id,
+            'date' => '2026-11-30',
+            'check_in_at' => '2026-11-30 07:00:00',
+            'status' => 'hadir',
+            'method' => 'nis_face',
+        ]);
+
+        $pengajuan = LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-11-30',
+            'date_to' => '2026-11-30',
+            'type' => 'sakit',
+            'reason' => 'Demam',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.leave-requests.setujui', $pengajuan->id), [
+                'review_note' => 'Disetujui, istirahat dulu.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->siswa->id,
+            'date' => '2026-11-30 00:00:00',
+            'status' => 'sakit',
+            'note' => 'Disetujui, istirahat dulu.',
+        ]);
+        $this->assertDatabaseCount('attendances', 1);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.attendances.index', ['tanggal' => '2026-11-30']))
+            ->assertOk()
+            ->assertSee('Siswa Uji Coba')
+            ->assertSee('>Sakit</span>', false)
+            ->assertSee('Disetujui, istirahat dulu.');
+    }
+
+    public function test_guru_menyetujui_izin_juga_menulis_absensi_dan_catatan(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-30 08:00:00'));
+
+        $pengajuan = LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-11-30',
+            'date_to' => '2026-11-30',
+            'type' => 'izin',
+            'reason' => 'Acara keluarga',
+        ]);
+
+        $this->actingAs($this->guru)
+            ->post(route('guru.leave-requests.setujui', $pengajuan->id), [
+                'review_note' => 'Disetujui wali kelas.',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('leave_requests', [
+            'id' => $pengajuan->id,
+            'status' => 'approved',
+            'review_note' => 'Disetujui wali kelas.',
+        ]);
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->siswa->id,
+            'date' => '2026-11-30 00:00:00',
+            'status' => 'izin',
+            'note' => 'Disetujui wali kelas.',
+        ]);
+
+        $this->actingAs($this->guru)
+            ->get(route('guru.attendances.index', ['tanggal' => '2026-11-30']))
+            ->assertOk()
+            ->assertSee('Siswa Uji Coba')
+            ->assertSee('Disetujui wali kelas.');
+    }
+
+    public function test_generate_alpha_menulis_catatan_izin_dari_pengajuan_disetujui(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 16:00:00'));
+
+        LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-12-01',
+            'date_to' => '2026-12-01',
+            'type' => 'izin',
+            'reason' => 'Acara keluarga',
+            'status' => 'approved',
+            'review_note' => 'Disetujui.',
+        ]);
+
+        $this->artisan('attendance:generate-alpha', ['--date' => '2026-12-01'])
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $this->siswa->id,
+            'date' => '2026-12-01 00:00:00',
+            'status' => 'izin',
+            'method' => 'system',
+            'note' => 'Disetujui.',
+        ]);
+    }
+
+    public function test_admin_menyetujui_izin_memerlukan_catatan(): void
+    {
+        $pengajuan = LeaveRequest::create([
+            'student_id' => $this->siswa->id,
+            'date_from' => '2026-11-11',
+            'date_to' => '2026-11-11',
+            'type' => 'izin',
+            'reason' => 'Acara keluarga',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.leave-requests.setujui', $pengajuan->id), [
+                'review_note' => '',
+            ])
+            ->assertSessionHasErrors(['review_note']);
+
+        $this->assertDatabaseHas('leave_requests', [
+            'id' => $pengajuan->id,
+            'status' => 'pending',
+            'review_note' => null,
+        ]);
     }
 
     public function test_persentase_dihitung_dari_hari_efektif(): void

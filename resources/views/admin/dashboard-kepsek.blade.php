@@ -205,11 +205,13 @@
     new ApexCharts(document.querySelector("#chartKelas"), {
       series: [{ name: "Kehadiran", data: persenKelas.map(k => k.persen) }],
       chart: { height: 320, type: "bar", toolbar: { show: false } },
-      plotOptions: { bar: { borderRadius: 4, horizontal: true } },
+      plotOptions: { bar: { borderRadius: 6, horizontal: true, barHeight: "60%" } },
       dataLabels: { enabled: false },
-      xaxis: { categories: persenKelas.map(k => k.name) },
-      yaxis: { min: 0, max: 100, labels: { formatter: (v) => v + "%" } },
-      colors: ["#4154f1"]
+      xaxis: { categories: persenKelas.map(k => k.name), labels: { style: { colors: "#8A7466", fontSize: "12px" } } },
+      yaxis: { min: 0, max: 100, labels: { style: { colors: "#8A7466", fontSize: "12px" }, formatter: (v) => v + "%" } },
+      grid: { borderColor: "#F3E3D3", strokeDashArray: 4 },
+      colors: ["#F97316"],
+      tooltip: { theme: "light" }
     }).render();
   }
 
@@ -217,11 +219,14 @@
     new ApexCharts(document.querySelector("#chartHarian"), {
       series: @json($trenHarian['series']),
       chart: { height: 320, type: "bar", stacked: true, toolbar: { show: false } },
-      plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+      plotOptions: { bar: { borderRadius: 4, columnWidth: "55%" } },
       dataLabels: { enabled: false },
-      xaxis: { categories: @json($trenHarian['labels']) },
-      colors: ["#2eca6a", "#ffbf36", "#4154f1", "#0dcaf0", "#ee1044"],
-      legend: { position: "bottom" }
+      xaxis: { categories: @json($trenHarian['labels']), labels: { style: { colors: "#8A7466", fontSize: "12px" } } },
+      yaxis: { labels: { style: { colors: "#8A7466", fontSize: "12px" } } },
+      grid: { borderColor: "#F3E3D3", strokeDashArray: 4 },
+      colors: ["#16A34A", "#D97706", "#F97316", "#FB923C", "#DC2626"],
+      legend: { position: "bottom" },
+      tooltip: { theme: "light" }
     }).render();
   }
 </script>

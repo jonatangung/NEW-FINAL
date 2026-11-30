@@ -28,7 +28,8 @@ class StudentController extends Controller
 
         return view('admin.students.index', [
             'students' => $students,
-            'classes' => Kelas::orderBy('name')->get(),
+            'classes' => Kelas::orderBy('name')->pluck('name', 'id'),
+            'candidateUsers' => $this->candidateUsers(),
         ]);
     }
 

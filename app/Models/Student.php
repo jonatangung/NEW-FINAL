@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['user_id', 'nis', 'name', 'class_id', 'status', 'is_online'])]
+#[Fillable(['user_id', 'nis', 'name', 'class_id', 'status', 'is_online', 'tanggal_masuk'])]
 class Student extends Model
 {
     public const STATUS_AKTIF = 'aktif';
@@ -26,6 +26,7 @@ class Student extends Model
     {
         return [
             'is_online' => 'boolean',
+            'tanggal_masuk' => 'datetime',
         ];
     }
 

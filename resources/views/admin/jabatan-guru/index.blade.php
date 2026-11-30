@@ -19,9 +19,9 @@
     <div class="card-body">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="card-title mb-0">Daftar Jabatan</h5>
-        <a href="{{ route('admin.jabatan-guru.create') }}" class="btn btn-primary btn-sm">
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahJabatan">
           <i class="bi bi-plus-lg"></i> Tambah Jabatan
-        </a>
+        </button>
       </div>
 
       <div class="table-responsive">
@@ -80,4 +80,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahJabatan" tabindex="-1" aria-labelledby="modalTambahJabatanLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahJabatanLabel"><i class="bi bi-person-badge text-primary me-2"></i>Tambah Jabatan Guru</h5>
+          <p class="modal-subtitle">Isi data jabatan baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.jabatan-guru._form', ['jabatanGuru' => new \App\Models\JabatanGuru, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahJabatan')).show();
+  });
+</script>
+@endif
 @endsection

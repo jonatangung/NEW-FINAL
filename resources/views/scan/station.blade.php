@@ -14,7 +14,7 @@
   .kotak-kamera video {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
   }
 
   .kotak-kamera canvas {
@@ -38,7 +38,7 @@
   </nav>
 </div>
 
-<section class="section dashboard">
+<section class="section dashboard scan-station">
   <div class="row">
     <div class="col-lg-7">
       <div class="card">
@@ -243,7 +243,7 @@
       input.disabled = tahap == 'wajah' || sibuk;
     }
 
-    // Pesan informasi biru selama proses berjalan
+    // Pesan informasi hangat selama proses berjalan
     function info(teks) {
       hasil.className = 'alert alert-info';
       hasil.textContent = teks;
@@ -380,7 +380,7 @@
       }
 
       var stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 480, height: 360, facingMode: 'user' },
+        video: { width: 640, height: 360, facingMode: 'user' },
         audio: false
       });
 

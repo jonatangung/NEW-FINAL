@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['student_id', 'date_from', 'date_to', 'type', 'reason', 'attachment', 'status', 'reviewed_by', 'reviewed_at'])]
+#[Fillable(['student_id', 'date_from', 'date_to', 'type', 'reason', 'attachment', 'status', 'review_note', 'reviewed_by', 'reviewed_at'])]
 class LeaveRequest extends Model
 {
     public $timestamps = false;

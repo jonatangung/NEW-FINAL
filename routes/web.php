@@ -55,6 +55,7 @@ Route::middleware(['auth', 'role:admin,kepsek'])->group(function () {
 
     Route::get('/laporan', [AdminReportController::class, 'index'])->name('reports.index');
     Route::get('/laporan/export', [AdminReportController::class, 'export'])->name('reports.export');
+    Route::get('/laporan/export-pdf', [AdminReportController::class, 'exportPdf'])->name('reports.export-pdf');
 });
 
 // Tulis (create/update/delete) hanya admin
@@ -99,6 +100,7 @@ Route::middleware(['auth', 'role:guru'])->group(function () {
     Route::get('/guru/izin-sakit/attachment/{id}', [GuruLeaveRequestController::class, 'attachment'])->name('guru.izin-sakit.attachment');
     Route::get('/guru/laporan', [GuruReportController::class, 'index'])->name('guru.reports.index');
     Route::get('/guru/laporan/export', [GuruReportController::class, 'export'])->name('guru.reports.export');
+    Route::get('/guru/laporan/export-pdf', [GuruReportController::class, 'exportPdf'])->name('guru.reports.export-pdf');
 });
 
 // Petugas Absensi (admin boleh memantau stasiun scan)
@@ -143,6 +145,7 @@ Route::middleware(['auth', 'role:siswa'])->group(function () {
     Route::get('/siswa/absensi', [SiswaAttendanceController::class, 'index'])->name('siswa.attendances.index');
     Route::get('/siswa/laporan', [SiswaReportController::class, 'index'])->name('siswa.reports.index');
     Route::get('/siswa/laporan/export', [SiswaReportController::class, 'export'])->name('siswa.reports.export');
+    Route::get('/siswa/laporan/export-pdf', [SiswaReportController::class, 'exportPdf'])->name('siswa.reports.export-pdf');
     Route::get('/siswa/izin-sakit', [SiswaLeaveRequestController::class, 'index'])->name('siswa.leave-requests.index');
     Route::post('/siswa/izin-sakit', [SiswaLeaveRequestController::class, 'store'])->name('siswa.leave-requests.store');
     Route::delete('/siswa/izin-sakit/{id}', [SiswaLeaveRequestController::class, 'batal'])->name('siswa.leave-requests.destroy');

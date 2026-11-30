@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Attendance;
-use App\Models\Holiday;
 use App\Models\LeaveRequest;
-use App\Models\Setting;
-use Carbon\Carbon;
+use App\Services\LeaveAttendanceService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class LeaveRequestController extends Controller
@@ -24,8 +23,12 @@ class LeaveRequestController extends Controller
         ]);
     }
 
-    public function setujui(Request $request, $id)
+    public function setujui(Request $request, $id, LeaveAttendanceService $service): RedirectResponse
     {
+        $validated = $request->validate([
+            'review_note' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
         $pengajuan = LeaveRequest::find($id);
 
         if (! $pengajuan) {
@@ -36,39 +39,15 @@ class LeaveRequestController extends Controller
             return back()->with('error', 'Pengajuan ini sudah tidak bisa diproses.');
         }
 
-        $pengajuan->status = 'approved';
-        $pengajuan->reviewed_by = $request->user()->id;
-        $pengajuan->reviewed_at = now();
-        $pengajuan->save();
+        DB::transaction(function () use ($pengajuan, $validated, $request, $service): void {
+            $pengajuan->status = 'approved';
+            $pengajuan->review_note = $validated['review_note'];
+            $pengajuan->reviewed_by = $request->user()->id;
+            $pengajuan->reviewed_at = now();
+            $pengajuan->save();
 
-        $tanggal = Carbon::parse($pengajuan->date_from);
-        $tengah = Carbon::parse($pengajuan->date_to);
-
-        while ($tanggal->lte($tengah)) {
-            $teks = $tanggal->toDateString();
-
-            if ($this->hariSekolah($tanggal) && $tanggal->lte(Carbon::today())) {
-                $absen = Attendance::where('student_id', $pengajuan->student_id)
-                    ->whereDate('date', $teks)
-                    ->first();
-
-                if (! $absen) {
-                    Attendance::create([
-                        'student_id' => $pengajuan->student_id,
-                        'date' => $teks,
-                        'status' => $pengajuan->type,
-                        'method' => 'manual',
-                        'recorded_by' => $request->user()->id,
-                        'note' => 'Izin/Sakit disetujui',
-                    ]);
-                } elseif ($absen->status == 'alpha') {
-                    $absen->status = $pengajuan->type;
-                    $absen->save();
-                }
-            }
-
-            $tanggal->addDay();
-        }
+            $service->syncApprovedLeave($pengajuan, $request->user());
+        });
 
         return back()->with('success', 'Pengajuan disetujui.');
     }
@@ -109,21 +88,5 @@ class LeaveRequestController extends Controller
         }
 
         return Storage::disk('local')->download($pengajuan->attachment);
-    }
-
-    private function hariSekolah($tanggal)
-    {
-        $rentang = explode('-', Setting::get('hari_sekolah', '1-5'));
-        $mulai = (int) $rentang[0];
-        $selesai = isset($rentang[1]) ? (int) $rentang[1] : 5;
-        $hari = (int) $tanggal->dayOfWeek;
-
-        if ($hari < $mulai || $hari > $selesai) {
-            return false;
-        }
-
-        $libur = Holiday::whereDate('date', $tanggal->toDateString())->first();
-
-        return ! $libur;
     }
 }

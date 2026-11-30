@@ -16,6 +16,7 @@ class JabatanGuruController extends Controller
     {
         return view('admin.jabatan-guru.index', [
             'jabatan' => JabatanGuru::withCount('teachers')->orderBy('nama')->paginate(15),
+            'levels' => $this->levels(),
         ]);
     }
 

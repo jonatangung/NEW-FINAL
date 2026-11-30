@@ -3,8 +3,8 @@
 
   <div class="d-flex align-items-center justify-content-between">
     <a href="{{ auth()->user()->dashboardRoute() }}" class="logo d-flex align-items-center">
-      <img src="{{ asset('assets/img/logo.png') }}" alt="">
-      <span class="d-none d-lg-block">{{ config('app.name') }}</span>
+      <span class="brand-logo"><i class="bi bi-mortarboard-fill"></i></span>
+      <span class="d-none d-lg-block ms-2">{{ config('app.name') }}</span>
     </a>
     <i class="bi bi-list toggle-sidebar-btn"></i>
   </div><!-- End Logo -->
@@ -52,10 +52,10 @@
           </li>
 
           <li>
-            <a class="dropdown-item d-flex align-items-center" href="{{ route('profile.edit') }}">
-              <i class="bi bi-gear"></i>
-              <span>Pengaturan Akun</span>
-            </a>
+            <button type="button" class="dropdown-item d-flex align-items-center" data-bs-toggle="modal" data-bs-target="#modalResetPassword">
+              <i class="bi bi-key"></i>
+              <span>Reset Password</span>
+            </button>
           </li>
           <li>
             <hr class="dropdown-divider">

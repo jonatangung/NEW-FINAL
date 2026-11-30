@@ -1,0 +1,1169 @@
+/*==============================================================
+  CUSTOM.CSS — Tema Oranye & Putih (Soft UI)
+  Proyek: Absensi Sekolah (Laravel + NiceAdmin/Bootstrap)
+
+   ATURAN PENTING:
+   - Selector di-scope ke #sidebar, #header, #main, #footer,
+     .card, .table, dll.
+   - Tidak ada selector global untuk a, li, ul, .nav-link,
+     atau .collapsed.
+   - Warna oranye hanya untuk aksen; dominan putih & krem.
+  ============================================================*/
+
+
+/*==============================================================
+  1. VARIABEL WARNA
+  Ubah palet di sini kalau mau ganti tema.
+  ============================================================*/
+:root {
+  /* Oranye — aksen utama */
+  --orange-600: #EA580C;   /* hover tombol */
+  --orange-500: #F97316;   /* warna utama */
+  --orange-400: #FB923C;   /* aksen */
+  --orange-300: #FDBA74;   /* aksen lembut */
+  --orange-100: #FFEDD5;   /* latar ikon / badge / header tabel */
+  --orange-50:  #FFF7ED;   /* latar halaman */
+
+  /* Netral hangat */
+  --white:      #FFFFFF;   /* card, header */
+  --cream:      #FFFBF7;   /* putih sedikit krem */
+  --text-dark:  #3B2A1E;   /* teks utama (cokelat gelap) */
+  --text-muted: #8A7466;   /* teks sekunder */
+  --border:     #F3E3D3;   /* garis tipis */
+
+  /* Status pastel */
+  --green-100:  #DCFCE7;
+  --green-600:  #16A34A;
+  --red-100:    #FEE2E2;
+  --red-600:    #DC2626;
+  --yellow-100: #FEF3C7;
+  --yellow-600: #D97706;
+
+  /* Warna teks gelap di atas latar pastel (biar tidak samar) */
+  --orange-700: #9A3412;
+  --green-700:  #15803D;
+  --red-700:    #991B1B;
+  --yellow-700: #92400E;
+
+  /* Bayangan & sudut */
+  --shadow-soft: 0 4px 16px rgba(249, 115, 22, 0.08);
+  --shadow-card: 0 2px 10px rgba(59, 42, 30, 0.05);
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+}
+
+
+/*==============================================================
+  2. LATAR HALAMAN, TIPOGRAFI & AREA KONTEN
+  Catatan: font & warna teks di-scope ke #main/#header/#footer
+  supaya sidebar tidak ikut berubah.
+  ============================================================*/
+body {
+  background: var(--orange-50);   /* latar halaman krem-oranye */
+}
+
+/* Layout public memakai .bg-light dari Bootstrap (memakai !important) */
+body.bg-light { background-color: var(--orange-50) !important; }
+
+#main,
+#header,
+#footer,
+.register {
+  font-family: 'Poppins', 'Nunito', sans-serif;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--text-dark);
+}
+
+#main h1, #main h2, #main h3, #main h4, #main h5, #main h6,
+#header h1, #header h2, #header h3, #header h4, #header h5, #header h6 {
+  font-family: 'Poppins', 'Nunito', sans-serif;
+  color: var(--text-dark);
+  font-weight: 600;
+}
+
+#main ::selection {
+  background: var(--orange-100);
+  color: var(--text-dark);
+}
+
+/* Bootstrap memakai !important untuk .text-muted.
+   Penimpa ini dibatasi ke area konten supaya sidebar tetap aman. */
+#main .text-muted,
+#header .text-muted,
+#footer .text-muted,
+.register .text-muted {
+  color: var(--text-muted) !important;
+}
+
+/* Padding area konten lebih lega */
+#main {
+  padding: 26px 32px;
+}
+
+@media (max-width: 1199px) {
+  #main { padding: 20px; }
+}
+
+@media (max-width: 575px) {
+  #main { padding: 15px; }
+}
+
+/* Judul halaman */
+.pagetitle { margin-bottom: 18px; }
+
+.pagetitle h1 {
+  font-size: 25px;
+  font-weight: 700;
+  color: var(--text-dark);
+  letter-spacing: 0.2px;
+}
+
+/* Breadcrumb kecil & lembut */
+.breadcrumb {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.breadcrumb a {
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+.breadcrumb a:hover { color: var(--orange-500); }
+
+.breadcrumb .breadcrumb-item::before { color: #D8C4AE; }
+.breadcrumb .active { color: var(--orange-500); font-weight: 600; }
+
+
+/*==============================================================
+   3. HEADER / NAVBAR & SIDEBAR
+   Sidebar dibatasi ke #sidebar agar tidak menimpa nav lain.
+   ============================================================*/
+.header {
+  background: var(--white);
+  box-shadow: 0 1px 0 var(--border), 0 4px 14px rgba(59, 42, 30, 0.05);
+  border-bottom: 2px solid var(--orange-100);  /* garis bawah oranye tipis */
+}
+
+/* Logo sekolah: kotak oranye + ikon + teks */
+#header .brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--orange-500);
+  color: #fff;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+#header .logo span {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-dark);
+  letter-spacing: 0.2px;
+}
+
+/* Tombol hamburger */
+.header .toggle-sidebar-btn { color: var(--text-dark); }
+
+/* Kolom search: bentuk pill */
+.header .search-bar { min-width: 320px; }
+
+.header .search-form input {
+  border: 1px solid var(--border);
+  border-radius: 999px;                 /* pill */
+  background: var(--orange-50);
+  color: var(--text-dark);
+  font-size: 14px;
+  padding: 8px 40px 8px 18px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.header .search-form input:focus,
+.header .search-form input:hover {
+  outline: none;
+  border-color: var(--orange-300);
+  background: var(--white);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12);
+}
+
+.header .search-form button { border: 0; background: none; padding: 0; margin-left: -34px; }
+.header .search-form button i { color: var(--orange-500); }
+
+/* Ikon & nama profil di header */
+.header .nav-icon { color: var(--text-dark); }
+.header .nav-profile { color: var(--text-dark); }
+.header .nav-profile span { color: var(--text-dark); font-weight: 600; }
+
+/* Foto profil bulat dengan border oranye tipis */
+.header .nav-profile img {
+  border: 2px solid var(--orange-300);
+  border-radius: 50%;
+}
+
+/* Dropdown profil */
+.header-nav .profile {
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(59, 42, 30, 0.12);
+  border: 1px solid var(--border);
+  padding: 8px;
+}
+
+.header-nav .profile .dropdown-header h6 { color: var(--text-dark); }
+.header-nav .profile .dropdown-header span { color: var(--text-muted); }
+
+.header-nav .profile .dropdown-item {
+  border-radius: var(--radius-sm);
+  color: var(--text-dark);
+  font-size: 14px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.header-nav .profile .dropdown-item:hover {
+  background: var(--orange-50);
+  color: var(--orange-500);
+}
+
+.header-nav .profile .dropdown-item i { color: var(--orange-400); }
+
+/* Search bar mobile (muncul di bawah header) */
+@media (max-width: 1199px) {
+  .header .search-bar {
+    background: var(--white);
+    box-shadow: 0 6px 18px rgba(59, 42, 30, 0.08);
+  }
+}
+
+#sidebar .sidebar-nav .nav-link:not(.collapsed),
+#sidebar .sidebar-nav .nav-link.active {
+  background: var(--orange-100);
+  color: var(--orange-700);
+  border-radius: var(--radius-sm);
+}
+
+#sidebar .sidebar-nav .nav-link:not(.collapsed) i,
+#sidebar .sidebar-nav .nav-link.active i {
+  color: var(--orange-500);
+}
+
+#sidebar .sidebar-nav .nav-link:hover,
+#sidebar .sidebar-nav .nav-link:hover i {
+  color: var(--orange-700);
+}
+
+#sidebar .sidebar-nav .nav-link:hover {
+  background: var(--orange-50);
+}
+
+
+/*==============================================================
+  4. CARD — putih, radius besar, shadow lembut
+  ============================================================*/
+.card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);          /* 18px */
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.2s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-soft);           /* hover: oranye sangat lembut */
+}
+
+.card-header,
+.card-footer {
+  background: var(--cream);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.card-title {
+  color: var(--text-dark);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.card-title span { color: var(--text-muted); font-weight: 400; }
+
+
+/*==============================================================
+  5. CARD STATISTIK (Info Card)
+  Semua card dalam satu baris dibuat TINGGI SAMA.
+  ============================================================*/
+/* Kolom grid dibuat flex agar card bisa stretch penuh */
+.dashboard .row > [class*="col"] {
+  display: flex;
+  flex-direction: column;   /* isi kolom ditumpuk ke bawah, tidak berderet */
+}
+
+.dashboard .row > [class*="col"] > .card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard .info-card .card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Judul kecil di atas */
+.dashboard .info-card h5.card-title {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+/* Angka besar: tebal & menonjol, tapi tidak melebar */
+.dashboard .info-card h6 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  line-height: 1.3;
+  margin: 0;
+  overflow-wrap: break-word;   /* teks panjang seperti tanggal tetap rapi */
+}
+
+/* Nilai panjang (misal "10 November 2026") diperkecil agar card tetap rapi */
+.dashboard .info-card .info-value-long {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.dashboard .info-card .small,
+.dashboard .info-card span.small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* Kotak ikon: radius 14px, ukuran seragam, warna pastel */
+.dashboard .card-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  font-size: 28px;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+/* Warna ikon per varian — pastel oranye/hijau/kuning */
+.dashboard .sales-card .card-icon    { color: var(--orange-500); background: var(--orange-100); }
+.dashboard .revenue-card .card-icon  { color: var(--green-600);  background: var(--green-100); }
+.dashboard .customers-card .card-icon{ color: var(--yellow-600); background: var(--yellow-100); }
+
+
+/*==============================================================
+  6. TOMBOL
+  ============================================================*/
+.btn {
+  border-radius: var(--radius-sm);      /* 10px */
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  transition: all 0.2s ease;            /* transisi halus maks 0.2s */
+}
+
+.btn:focus-visible { box-shadow: 0 0 0 0.2rem rgba(249, 115, 22, 0.18); }
+
+/* Primary: oranye solid dengan teks putih tebal */
+.btn-primary {
+  --bs-btn-color: #fff;
+  font-weight: 700;
+  --bs-btn-bg: var(--orange-500);
+  --bs-btn-border-color: var(--orange-500);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--orange-600);
+  --bs-btn-hover-border-color: var(--orange-600);
+  --bs-btn-focus-shadow-rgb: 249, 115, 22;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #C2410C;
+  --bs-btn-active-border-color: #C2410C;
+}
+
+/* Outline primary: border oranye, teks oranye */
+.btn-outline-primary {
+  --bs-btn-color: var(--orange-500);
+  --bs-btn-border-color: var(--orange-300);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--orange-500);
+  --bs-btn-hover-border-color: var(--orange-500);
+  --bs-btn-focus-shadow-rgb: 249, 115, 22;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--orange-500);
+  --bs-btn-active-border-color: var(--orange-500);
+}
+
+/* Utility Bootstrap memakai !important, jadi penimpanya juga perlu !important.
+   Selector dibatasi ke #main/#header/.register supaya sidebar tidak berubah. */
+#main .text-primary,
+#header .text-primary,
+.register .text-primary { color: var(--orange-700) !important; }
+
+#main .bg-primary,
+#header .bg-primary,
+.register .bg-primary {
+  background-color: var(--orange-100) !important;
+  color: var(--orange-700) !important;
+}
+
+#main .border-primary,
+#header .border-primary,
+.register .border-primary { border-color: var(--orange-300) !important; }
+
+/* Status: latar pastel + teks gelap supaya mudah dibaca.
+   Tidak ada tombol merah solid dengan teks putih. */
+.btn-success {
+  --bs-btn-color: var(--green-700);
+  --bs-btn-bg: var(--green-100);
+  --bs-btn-border-color: #86EFAC;
+  --bs-btn-hover-color: var(--green-700);
+  --bs-btn-hover-bg: #BBF7D0;
+  --bs-btn-hover-border-color: #86EFAC;
+  --bs-btn-active-color: var(--green-700);
+  --bs-btn-active-bg: #BBF7D0;
+  --bs-btn-active-border-color: #86EFAC;
+}
+
+.btn-danger {
+  --bs-btn-color: var(--red-700);
+  --bs-btn-bg: var(--red-100);
+  --bs-btn-border-color: #FECACA;
+  --bs-btn-hover-color: var(--red-700);
+  --bs-btn-hover-bg: #FECACA;
+  --bs-btn-hover-border-color: #FCA5A5;
+  --bs-btn-active-color: var(--red-700);
+  --bs-btn-active-bg: #FECACA;
+  --bs-btn-active-border-color: #FCA5A5;
+}
+
+.btn-warning {
+  --bs-btn-color: var(--yellow-700);
+  --bs-btn-bg: var(--yellow-100);
+  --bs-btn-border-color: #FCD34D;
+  --bs-btn-hover-color: var(--yellow-700);
+  --bs-btn-hover-bg: #FDE68A;
+  --bs-btn-hover-border-color: #FCD34D;
+  --bs-btn-active-color: var(--yellow-700);
+  --bs-btn-active-bg: #FDE68A;
+  --bs-btn-active-border-color: #FCD34D;
+}
+
+/* Tombol outline lain — hover tetap lembut, teks tidak putih di warna muda */
+.btn-outline-success {
+  --bs-btn-color: var(--green-700);
+  --bs-btn-border-color: #86EFAC;
+  --bs-btn-hover-color: var(--green-700);
+  --bs-btn-hover-bg: var(--green-100);
+  --bs-btn-hover-border-color: #86EFAC;
+  --bs-btn-active-color: var(--green-700);
+  --bs-btn-active-bg: #BBF7D0;
+  --bs-btn-active-border-color: #86EFAC;
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--red-700);
+  --bs-btn-border-color: #FCA5A5;
+  --bs-btn-hover-color: var(--red-700);
+  --bs-btn-hover-bg: var(--red-100);
+  --bs-btn-hover-border-color: #FCA5A5;
+  --bs-btn-active-color: var(--red-700);
+  --bs-btn-active-bg: #FECACA;
+  --bs-btn-active-border-color: #FCA5A5;
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--yellow-700);
+  --bs-btn-border-color: #FCD34D;
+  --bs-btn-hover-color: var(--yellow-700);
+  --bs-btn-hover-bg: var(--yellow-100);
+  --bs-btn-hover-border-color: #FCD34D;
+  --bs-btn-active-color: var(--yellow-700);
+  --bs-btn-active-bg: #FDE68A;
+  --bs-btn-active-border-color: #FCD34D;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--text-dark);
+  --bs-btn-border-color: #E5D5C3;
+  --bs-btn-hover-color: var(--text-dark);
+  --bs-btn-hover-bg: var(--cream);
+  --bs-btn-hover-border-color: #D8C4AE;
+  --bs-btn-active-color: var(--text-dark);
+  --bs-btn-active-bg: var(--cream);
+  --bs-btn-active-border-color: #D8C4AE;
+}
+
+
+/*==============================================================
+  7. FORM — input, select, textarea
+  ============================================================*/
+.form-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin-bottom: 0.4rem;
+}
+
+.form-control,
+.form-select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);       /* 10px */
+  background: var(--white);
+  color: var(--text-dark);
+  font-size: 14.5px;
+  padding: 0.55rem 0.9rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+textarea.form-control { padding: 0.7rem 0.9rem; }
+
+/* Focus: ring oranye lembut */
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--orange-400);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+}
+
+.form-control::placeholder { color: #C9B8A6; }
+
+.form-text { color: var(--text-muted); font-size: 13px; }
+
+/* Checkbox */
+.form-check-input {
+  border-color: #D8C4AE;
+  border-radius: 4px;
+}
+
+.form-check-input:checked {
+  background-color: var(--orange-500);
+  border-color: var(--orange-500);
+}
+
+.form-check-input:focus {
+  border-color: var(--orange-400);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+}
+
+.form-check-label { color: var(--text-dark); }
+
+/* Input group (dipakai di halaman login) */
+.input-group-text {
+  background: var(--orange-50);
+  border-color: var(--border);
+  color: var(--orange-500);
+}
+
+/* State invalid — merah muda hangat */
+.is-invalid,
+.was-validated .form-control:invalid,
+.was-validated .form-select:invalid {
+  border-color: #FB7185;
+}
+
+.is-invalid:focus,
+.was-validated .form-control:invalid:focus {
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.15);
+}
+
+.invalid-feedback { color: var(--red-700); font-size: 13px; }
+
+
+/*==============================================================
+   8. TABEL — rapi, header krem-oranye, hover lembut
+   ============================================================*/
+#main .table {
+  color: var(--text-dark);
+  border-color: var(--border);
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-bottom: 0;
+}
+
+#main .table thead th {
+  background: var(--orange-100);        /* header tabel oranye muda */
+  color: var(--text-dark);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-top: 0;
+  border-bottom: 1px solid var(--orange-300);
+  white-space: nowrap;
+  padding: 0.75rem 0.9rem;
+}
+
+#main .table thead th:first-child { border-top-left-radius: 12px; }
+#main .table thead th:last-child { border-top-right-radius: 12px; }
+
+#main .table tbody td,
+#main .table tbody th {
+  background: var(--white);
+  color: var(--text-dark);
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0.9rem;
+  vertical-align: middle;
+}
+
+#main .table tbody tr:last-child td,
+#main .table tbody tr:last-child th { border-bottom: 0; }
+
+/* Hover baris oranye sangat muda */
+#main .table-hover > tbody > tr:hover > td,
+#main .table-hover > tbody > tr:hover > th {
+  background: var(--orange-50);
+}
+
+/* Tidak ada garis vertikal — hanya garis horizontal */
+#main .table th,
+#main .table td { border-left: 0; border-right: 0; }
+
+/* Tabel ringkas lebih padat */
+#main .table-sm > :not(caption) > * > * { padding: 0.55rem 0.7rem; }
+
+/* Pembungkus tabel: garis tipis & sudut membulat, tidak melebar ke kanan */
+#main .table-responsive,
+#main .card-body > .table {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Tabel tanpa pembungkus bisa di-scroll di layar kecil */
+@media (max-width: 767px) {
+  #main .card-body > .table { display: block; overflow-x: auto; }
+  #main .table thead th { white-space: normal; }
+}
+
+/* Teks sekunder di dalam tabel (Bootstrap memakai !important) */
+#main .table td.text-muted { color: var(--text-muted) !important; }
+
+/* Tabel simple-datatables */
+#main .datatable-wrapper {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+}
+
+#main .datatable-container,
+#main .datatable-wrapper.no-header .datatable-container,
+#main .datatable-wrapper.no-footer .datatable-container { border: 0; }
+
+#main .datatable-table > thead > tr > th {
+  background: var(--orange-100);
+  color: var(--text-dark);
+  border-bottom: 1px solid var(--orange-300);
+  vertical-align: middle;
+}
+
+#main .datatable-table > tbody > tr > td { vertical-align: middle; }
+
+#main .datatable-top,
+#main .datatable-bottom { padding: 10px 6px; }
+
+#main .datatable-info { color: var(--text-muted); font-size: 13px; }
+
+#main .datatable-input,
+#main .datatable-selector {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--text-dark);
+  padding: 6px 10px;
+}
+
+#main .datatable-input:focus {
+  outline: none;
+  border-color: var(--orange-400);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+}
+
+#main .datatable-pagination a,
+#main .datatable-pagination button {
+  border-radius: 8px;
+  border-color: var(--border);
+  background: var(--white);
+  color: var(--orange-600);
+}
+
+#main .datatable-pagination a:hover,
+#main .datatable-pagination button:hover { background: var(--orange-100); }
+
+#main .datatable-pagination .datatable-active a,
+#main .datatable-pagination .datatable-active button {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+  color: #fff;
+}
+
+table.datatable-table:focus { outline: 2px solid var(--orange-300); outline-offset: -2px; }
+table.datatable-table:focus tr.datatable-cursor > td:first-child { border-left: 3px solid var(--orange-400); }
+
+
+
+/*==============================================================
+  9. BADGE & ALERT — versi pastel
+  ============================================================*/
+/* Badge — di-scope ke #main agar badge di sidebar tidak berubah.
+   Bootstrap utility memakai !important, jadi penimpanya juga perlu !important. */
+#main .badge {
+  border-radius: 8px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  padding: 0.4em 0.7em;
+}
+
+#main .badge.bg-primary {
+  background-color: var(--orange-100) !important;
+  color: var(--orange-700) !important;
+}
+
+#main .badge.bg-success {
+  background-color: var(--green-100) !important;
+  color: var(--green-700) !important;
+}
+
+#main .badge.bg-danger {
+  background-color: var(--red-100) !important;
+  color: var(--red-700) !important;
+}
+
+#main .badge.bg-warning {
+  background-color: var(--yellow-100) !important;
+  color: var(--yellow-700) !important;
+}
+
+#main .badge.bg-info {
+  background-color: #E0F2FE !important;
+  color: #075985 !important;
+}
+
+#main .badge.bg-secondary {
+  background-color: #F5EFE8 !important;
+  color: var(--text-dark) !important;
+}
+
+#main .badge.bg-light {
+  background-color: var(--orange-50) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border);
+}
+
+/* Alert pastel dengan teks kontras */
+.alert {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 14.5px;
+}
+
+.alert-success { background: var(--green-100);  color: var(--green-700);  border-color: #BBF7D0; }
+.alert-danger, .alert-error { background: var(--red-100); color: var(--red-700); border-color: #FECACA; }
+.alert-warning { background: var(--yellow-100); color: var(--yellow-700); border-color: #FDE68A; }
+.alert-info, .alert-primary { background: var(--orange-50); color: var(--orange-700); border-color: var(--orange-100); }
+.alert-secondary { background: var(--cream); color: var(--text-dark); border-color: var(--border); }
+
+
+/*==============================================================
+  10. PAGINATION, DROPDOWN, MODAL, BREADCRUMB
+  ============================================================*/
+/* Pagination */
+.pagination { gap: 5px; }
+
+.pagination .page-link {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--white);
+  color: var(--orange-500);
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.pagination .page-link:hover {
+  background: var(--orange-100);
+  border-color: var(--orange-300);
+  color: var(--orange-500);
+}
+
+.pagination .page-item.active .page-link {
+  background: var(--orange-500);
+  border-color: var(--orange-500);
+  color: #fff;
+}
+
+.pagination .page-item.disabled .page-link {
+  background: var(--orange-50);
+  color: var(--text-muted);
+}
+
+/* Dropdown generik (di dalam #main) */
+.dropdown-menu {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(59, 42, 30, 0.12);
+  padding: 8px;
+}
+
+.dropdown-menu .dropdown-item {
+  border-radius: var(--radius-sm);
+  color: var(--text-dark);
+  font-size: 14px;
+  padding: 9px 14px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.dropdown-menu .dropdown-item:hover {
+  background: var(--orange-50);
+  color: var(--orange-500);
+}
+
+.dropdown-menu .dropdown-item i { color: var(--orange-400); }
+.dropdown-menu .dropdown-divider { border-color: var(--border); }
+
+/* Modal */
+.modal-content {
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(59, 42, 30, 0.16);
+  overflow: hidden;
+}
+
+.modal-header {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 1.1rem 1.5rem;
+}
+
+.modal-title {
+  color: var(--text-dark);
+  font-weight: 700;
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+}
+
+.modal-title i { color: var(--orange-500); font-size: 20px; }
+
+.modal-subtitle {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin-top: 2px;
+  margin-bottom: 0;
+}
+
+.modal-body { padding: 1.25rem 1.5rem 1.4rem; }
+
+.modal-footer {
+  border-top: 1px solid var(--border);
+  background: var(--cream);
+  padding: 0.9rem 1.5rem;
+}
+
+/* Backdrop sedikit hangat */
+.modal-backdrop.show { background-color: rgba(59, 42, 30, 0.35); }
+
+
+/*==============================================================
+  11. CARD "PINTASAN" — tombol seragam & konsisten oranye
+  (Buka Scan Station = solid, sisanya outline oranye)
+  ============================================================*/
+#main .d-grid.gap-2 .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+
+/* Semua tombol non-primary di grid pintasan dibuat outline oranye */
+#main .d-grid.gap-2 .btn:not(.btn-primary) {
+  --bs-btn-color: var(--orange-600);
+  --bs-btn-border-color: var(--orange-300);
+  --bs-btn-hover-color: var(--orange-700);
+  --bs-btn-hover-bg: var(--orange-50);
+  --bs-btn-hover-border-color: var(--orange-300);
+  --bs-btn-active-color: var(--orange-700);
+  --bs-btn-active-bg: var(--orange-100);
+  --bs-btn-active-border-color: var(--orange-300);
+}
+
+
+/*==============================================================
+   12. SCAN STATION — satu kolom ke bawah, tanpa merah solid
+   ============================================================*/
+/* Semua bagian Scan Station full width dan ditumpuk ke bawah */
+#main .scan-station > .row > [class*="col"] {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
+#main .scan-station .row.g-3 > [class*="col"] {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Jarak antar kartu yang bertumpuk */
+#main .scan-station > .row > [class*="col"] > .card + .card,
+#main .scan-station > .row > [class*="col"] > .card + .row,
+#main .scan-station > .row > [class*="col"] > .row + .card {
+  margin-top: 16px;
+}
+
+/* Bingkai kamera ukuran sedang, rasio 16:9 (tidak terlalu besar) */
+#main .scan-station .kotak-kamera {
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+}
+
+#main .scan-station .kotak-kamera video,
+#main .scan-station .kotak-kamera canvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* Kolom NIS dan tombol Cek NIS tidak berderet: tombol ditaruh di bawah */
+#main #scanForm .input-group-lg {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+#main #scanForm .input-group-lg > .input-group-text {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+#main #scanForm .input-group-lg > .form-control {
+  flex: 1 1 240px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+#main #scanForm .input-group-lg > #tombolScan {
+  flex: 1 1 100%;
+  margin: 10px 0 0;
+  border-radius: var(--radius-sm);
+}
+
+/* Tombol verifikasi manual ikut outline oranye */
+#main #aksiManual:not(.d-none) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+#main #aksiManual .small { margin-left: 0; }
+
+#main #tombolBukaManual {
+  --bs-btn-color: var(--orange-700);
+  --bs-btn-bg: var(--orange-50);
+  --bs-btn-border-color: var(--orange-300);
+  --bs-btn-hover-color: var(--orange-700);
+  --bs-btn-hover-bg: var(--orange-100);
+  --bs-btn-hover-border-color: var(--orange-300);
+  --bs-btn-active-color: var(--orange-700);
+  --bs-btn-active-bg: var(--orange-100);
+  --bs-btn-active-border-color: var(--orange-300);
+}
+
+#main #panelManual:not(.d-none) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#main #panelManual .btn { width: 100%; }
+
+/* Hasil gagal memakai krem-oranye, bukan merah menyala */
+#main #hasilScan.alert-danger {
+  background: var(--orange-100);
+  color: var(--orange-700);
+  border-color: var(--orange-300);
+}
+
+#main #daftarLog .badge.bg-danger {
+  background-color: var(--orange-100) !important;
+  color: var(--orange-700) !important;
+}
+
+
+/*==============================================================
+   13. LOGIN / GUEST PAGE
+   ============================================================*/
+
+.register {
+  background: var(--orange-50);
+}
+
+.register .card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  background: var(--white);
+}
+
+.register .card-title { color: var(--text-dark); font-weight: 700; }
+.register .card-body p { color: var(--text-muted); }
+.register .form-label { color: var(--text-dark); }
+.register .credits a { color: var(--orange-500); }
+
+/* Logo di halaman login — sama dengan header */
+.register .brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--orange-500);
+  color: #fff;
+  font-size: 24px;
+}
+
+.register .logo span {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+
+/*==============================================================
+   14. FOOTER & BACK-TO-TOP
+
+  ============================================================*/
+.footer {
+  border-top: 1px solid var(--border);
+  background: var(--orange-50);           /* menyatu dengan latar halaman */
+}
+
+.footer .copyright,
+.footer .credits { color: var(--text-muted); }
+
+.back-to-top {
+  background: var(--orange-500);
+  border-radius: 10px;
+}
+
+.back-to-top:hover { background: var(--orange-400); }
+.back-to-top i { color: #fff; }
+
+
+/*==============================================================
+   15. KOMPONEN PELENGKAP AGAR HALAMAN LAIN IKUT CANTIK
+   ============================================================*/
+/* Accordion — dibatasi ke #main agar tidak menyentuh sidebar */
+#main .accordion-item { border-color: var(--border); }
+#main .accordion-button:not(.collapsed) {
+  background: var(--orange-50);
+  color: var(--orange-500);
+  font-weight: 600;
+}
+#main .accordion-button:focus { box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12); }
+
+
+/* Link di dalam konten — oranye, underline tipis saat hover */
+#main a { transition: color 0.2s ease; }
+#main a:hover { color: var(--orange-400); }
+
+/* Tombol aksi kecil di tabel tetap rapi */
+.table .btn-sm {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Scrollbar tipis oranye muda (opsional, hanya webkit) */
+#main::-webkit-scrollbar { width: 8px; }
+#main::-webkit-scrollbar-thumb { background: var(--orange-100); border-radius: 8px; }
+
+/* Dashboard: ikon filter & aktivitas */
+.dashboard .filter .icon { color: #D8C4AE; }
+.dashboard .filter .icon:hover,
+.dashboard .filter .icon:focus { color: var(--orange-500); }
+
+.dashboard .filter .dropdown-header h6 { color: var(--text-muted); }
+.dashboard .filter .dropdown-item { color: var(--text-dark); }
+.dashboard .filter .dropdown-item:hover { background: var(--orange-50); color: var(--orange-500); }
+
+/* Garis waktu aktivitas dashboard */
+.dashboard .activity .activity-item .activite-label::before {
+  background-color: var(--orange-100);
+}
+
+/* Header tabel di card "Recent Sales" / "Top Selling" */
+.dashboard .recent-sales .table thead,
+.dashboard .top-selling .table thead {
+  background: var(--orange-100);
+}
+
+.dashboard .recent-sales .table thead th,
+.dashboard .top-selling .table thead th {
+  border: 0;
+  color: var(--text-dark);
+}
+
+/* Tombol close modal & alert */
+.btn-close { opacity: 0.55; }
+.btn-close:hover { opacity: 0.85; }
+
+/* Flash message alert icons */
+.alert i { color: inherit; }
+
+
+/*==============================================================
+   16. RESPONSIVE
+   ============================================================*/
+@media (max-width: 991px) {
+  /* Card sedikit lebih ringkas di tablet */
+  #main .card,
+  .register .card { border-radius: var(--radius-md); }
+
+  /* Modal hampir full-width di layar kecil */
+  .modal-dialog { margin: 0.75rem; }
+
+  /* Search header full-width di mobile */
+  .header .search-bar { min-width: 0; width: 100%; }
+}
+
+@media (max-width: 575px) {
+  #main,
+  #header,
+  #footer,
+  .register { font-size: 15px; }
+
+  .pagetitle h1 { font-size: 21px; }
+
+  /* Angka statistik sedikit diperkecil di HP */
+  .dashboard .info-card h6 { font-size: 1.25rem; }
+  .dashboard .info-card .info-value-long { font-size: 1rem; }
+  .dashboard .card-icon { width: 52px; height: 52px; font-size: 24px; }
+
+  /* Tombol di tabel lebih mudah disentuh */
+  #main .table .btn-sm { padding: 0.4rem 0.65rem; }
+
+  /* Form full-width nyaman di HP */
+  #main .form-control,
+  #main .form-select,
+  .register .form-control,
+  .register .form-select { font-size: 16px; } /* mencegah zoom iOS */
+}
+
+@media (min-width: 992px) {
+  /* Transisi hover card hanya di desktop */
+  #main .card,
+  .register .card { transition: box-shadow 0.2s ease; }
+}
+

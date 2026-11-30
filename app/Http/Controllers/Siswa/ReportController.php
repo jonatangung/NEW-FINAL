@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Siswa;
 
 use App\Http\Controllers\Controller;
-use App\Models\Attendance;
 use App\Services\ReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ReportController extends Controller
 {
@@ -22,75 +27,20 @@ class ReportController extends Controller
 
         $service = new ReportService;
 
+        [$from, $to, $mode] = $this->periode($request);
         $bulan = $request->input('bulan', date('Y-m'));
         $dari = $request->input('dari');
         $sampai = $request->input('sampai');
-        $mode = $request->input('mode', 'bulan');
-
-        if ($mode == 'rentang' && $dari && $sampai) {
-            $from = Carbon::parse($dari)->startOfDay();
-            $to = Carbon::parse($sampai)->startOfDay();
-            if ($to->lt($from)) {
-                $to = $from->copy();
-            }
-        } else {
-            $mode = 'bulan';
-            [$from, $to] = $service->monthPeriod($bulan);
-        }
 
         $hariEfektif = $service->hariEfektif($from, $to);
         $endEff = $service->effectiveEnd($to);
-        $fromStr = $from->toDateString();
-        $endStr = $endEff->toDateString();
 
-        // Agregat untuk siswa ini saja
-        $a = Attendance::query()
-            ->join('students', 'students.id', '=', 'attendances.student_id')
-            ->leftJoin('classes', 'classes.id', '=', 'students.class_id')
-            ->where('students.id', $student->id)
-            ->whereBetween('attendances.date', [$fromStr, $endStr])
-            ->groupBy('students.id', 'students.nis', 'students.name', 'classes.name')
-            ->select(
-                'students.id as student_id',
-                'students.nis',
-                'students.name',
-                'classes.name as kelas_nama',
-                DB::raw("SUM(CASE WHEN attendances.status = 'hadir' THEN 1 ELSE 0 END) as hadir"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'terlambat' THEN 1 ELSE 0 END) as terlambat"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'izin' THEN 1 ELSE 0 END) as izin"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'sakit' THEN 1 ELSE 0 END) as sakit"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'alpha' THEN 1 ELSE 0 END) as alpha"),
-                DB::raw("SUM(CASE WHEN attendances.method IN ('nis_face', 'qr_face') THEN 1 ELSE 0 END) as scan_wajah"),
-                DB::raw("SUM(CASE WHEN attendances.method = 'manual' THEN 1 ELSE 0 END) as manual_count")
-            )
-            ->first();
+        // Rekap siswa ini — sumber data yang sama untuk tabel, Excel, dan PDF
+        $rekap = $service->studentRowsDetail($from, $to, null, $student->id);
+        $rows = $rekap['rows'];
+        $row = $rows[0] ?? null;
 
-        $hadir = $a ? (int) $a->hadir : 0;
-        $terlambat = $a ? (int) $a->terlambat : 0;
-        $izin = $a ? (int) $a->izin : 0;
-        $sakit = $a ? (int) $a->sakit : 0;
-        $alpha = $a ? (int) $a->alpha : 0;
-        $scanWajah = $a ? (int) $a->scan_wajah : 0;
-        $manual = $a ? (int) $a->manual_count : 0;
-        $persen = null;
-        if ($hariEfektif > 0) {
-            $persen = round(($hadir + $terlambat) / $hariEfektif * 100, 1);
-        }
-
-        $rows = [[
-            'nis' => $student->nis,
-            'name' => $student->name,
-            'kelas' => $student->kelas ? $student->kelas->name : '-',
-            'hadir' => $hadir,
-            'terlambat' => $terlambat,
-            'izin' => $izin,
-            'sakit' => $sakit,
-            'alpha' => $alpha,
-            'scan_wajah' => $scanWajah,
-            'manual' => $manual,
-            'persen' => $persen,
-        ]];
-        $persenTotal = $persen;
+        $persenTotal = $row['persen'] ?? null;
 
         $harian = $service->dailySummary($from, $to, null, $student->id);
         $trenLabels = [];
@@ -115,10 +65,38 @@ class ReportController extends Controller
         ));
     }
 
+    // Ekspor Excel (.xlsx) — isi sama dengan tabel Rekap per Siswa
     public function export(Request $request)
     {
         $service = new ReportService;
+        [$from, $to] = $this->periode($request);
+        $student = $this->studentId();
 
+        $rekap = $service->studentRowsDetail($from, $to, null, $student?->id);
+
+        return $this->xlsxResponse($rekap, $from, $to);
+    }
+
+    // Ekspor PDF — isi sama dengan tabel Rekap per Siswa dan Excel
+    public function exportPdf(Request $request)
+    {
+        $service = new ReportService;
+        [$from, $to] = $this->periode($request);
+        $student = $this->studentId();
+
+        $rekap = $service->studentRowsDetail($from, $to, null, $student?->id);
+
+        return $this->pdfResponse($rekap, $from, $to);
+    }
+
+    /**
+     * Parse filter periode dari request (bulan atau rentang tanggal).
+     *
+     * @return array{0: Carbon, 1: Carbon, 2: string}
+     */
+    private function periode(Request $request): array
+    {
+        $service = new ReportService;
         $bulan = $request->input('bulan', date('Y-m'));
         $dari = $request->input('dari');
         $sampai = $request->input('sampai');
@@ -135,70 +113,96 @@ class ReportController extends Controller
             [$from, $to] = $service->monthPeriod($bulan);
         }
 
-        $hariEfektif = $service->hariEfektif($from, $to);
-        $endEff = $service->effectiveEnd($to);
-        $fromStr = $from->toDateString();
-        $endStr = $endEff->toDateString();
+        return [$from, $to, $mode];
+    }
 
-        $a = Attendance::query()
-            ->join('students', 'students.id', '=', 'attendances.student_id')
-            ->leftJoin('classes', 'classes.id', '=', 'students.class_id')
-            ->where('students.id', $this->studentId())
-            ->whereBetween('attendances.date', [$fromStr, $endStr])
-            ->groupBy('students.id', 'students.nis', 'students.name', 'classes.name')
-            ->select(
-                'students.id as student_id',
-                'students.nis',
-                'students.name',
-                'classes.name as kelas_nama',
-                DB::raw("SUM(CASE WHEN attendances.status = 'hadir' THEN 1 ELSE 0 END) as hadir"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'terlambat' THEN 1 ELSE 0 END) as terlambat"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'izin' THEN 1 ELSE 0 END) as izin"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'sakit' THEN 1 ELSE 0 END) as sakit"),
-                DB::raw("SUM(CASE WHEN attendances.status = 'alpha' THEN 1 ELSE 0 END) as alpha"),
-                DB::raw("SUM(CASE WHEN attendances.method IN ('nis_face', 'qr_face') THEN 1 ELSE 0 END) as scan_wajah"),
-                DB::raw("SUM(CASE WHEN attendances.method = 'manual' THEN 1 ELSE 0 END) as manual_count")
-            )
-            ->first();
+    /**
+     * @param  array{rows: array<int, array<string, mixed>>, hari_efektif: int}  $rekap
+     */
+    private function xlsxResponse(array $rekap, Carbon $from, Carbon $to)
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Rekap Saya');
 
-        $hadir = $a ? (int) $a->hadir : 0;
-        $terlambat = $a ? (int) $a->terlambat : 0;
-        $izin = $a ? (int) $a->izin : 0;
-        $sakit = $a ? (int) $a->sakit : 0;
-        $alpha = $a ? (int) $a->alpha : 0;
-        $scanWajah = $a ? (int) $a->scan_wajah : 0;
-        $manual = $a ? (int) $a->manual_count : 0;
-        $persen = null;
-        if ($hariEfektif > 0) {
-            $persen = round(($hadir + $terlambat) / $hariEfektif * 100, 1);
+        $sheet->setCellValue('A1', 'Laporan Kehadiran — Rekap per Siswa');
+        $sheet->mergeCells('A1:L1');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        $sheet->setCellValue('A2', 'Periode: '.$from->translatedFormat('d F Y').' s/d '.$to->translatedFormat('d F Y')
+            .' | Hari efektif: '.$rekap['hari_efektif']);
+        $sheet->mergeCells('A2:L2');
+        $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);
+
+        $headers = ['NIS', 'Nama', 'Kelas', 'Tgl Masuk', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpha', 'Scan Wajah', 'Manual', 'Persen (%)'];
+        $sheet->fromArray($headers, null, 'A4');
+        $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+
+        $sheet->getStyle('A4:'.$lastCol.'4')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F97316']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'F3E3D3']]],
+        ]);
+
+        $rowNum = 5;
+        foreach ($rekap['rows'] as $r) {
+            $sheet->fromArray([
+                $r['nis'], $r['name'], $r['kelas'], $r['tanggal_masuk'] ?? '-', $r['hadir'], $r['terlambat'],
+                $r['izin'], $r['sakit'], $r['alpha'], $r['scan_wajah'], $r['manual'],
+                $r['persen'] === null ? '-' : $r['persen'],
+            ], null, 'A'.$rowNum);
+            $rowNum++;
         }
 
-        $csv = "\xEF\xBB\xBF";
-        $csv .= "NIS;Nama;Kelas;Hadir;Terlambat;Izin;Sakit;Alpha;Scan Wajah;Manual;Persen\n";
-        $csv .= implode(';', [
-            (string) $this->studentId()->nis,
-            $this->studentId()->name,
-            $this->studentId()->kelas ? $this->studentId()->kelas->name : '-',
-            $hadir,
-            $terlambat,
-            $izin,
-            $sakit,
-            $alpha,
-            $scanWajah,
-            $manual,
-            $persen === null ? '' : $persen,
-        ])."\n";
+        foreach (range('A', $lastCol) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet->getStyle('A4:'.$lastCol.($rowNum - 1))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="laporan-absensi-'.now()->format('Ymd').'.csv"',
+        $writer = new Xlsx($spreadsheet);
+        $filename = 'laporan-absensi-'.now()->format('Ymd').'.xlsx';
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    /**
+     * @param  array{rows: array<int, array<string, mixed>>, hari_efektif: int}  $rekap
+     */
+    private function pdfResponse(array $rekap, Carbon $from, Carbon $to)
+    {
+        $rows = $rekap['rows'];
+        $jumlahSiswa = count($rows);
+        $totalHadir = 0;
+        $totalTerlambat = 0;
+        foreach ($rows as $r) {
+            $totalHadir += $r['hadir'];
+            $totalTerlambat += $r['terlambat'];
+        }
+        $persenTotal = null;
+        if ($rekap['hari_efektif'] > 0 && $jumlahSiswa > 0) {
+            $persenTotal = round(($totalHadir + $totalTerlambat) / ($rekap['hari_efektif'] * $jumlahSiswa) * 100, 1);
+        }
+
+        $pdf = Pdf::loadView('reports.pdf', [
+            'judul' => 'Laporan Kehadiran — Rekap per Siswa',
+            'periode' => $from->translatedFormat('d F Y').' s/d '.$to->translatedFormat('d F Y'),
+            'subtitle' => '',
+            'hariEfektif' => $rekap['hari_efektif'],
+            'persenTotal' => $persenTotal,
+            'rows' => $rows,
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('laporan-absensi-'.now()->format('Ymd').'.pdf');
     }
 
     private function studentId()
     {
-        $student = auth()->user()->student;
-
-        return $student;
+        return auth()->user()->student;
     }
 }

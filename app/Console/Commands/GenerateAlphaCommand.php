@@ -7,6 +7,7 @@ use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Services\LeaveAttendanceService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 
@@ -17,7 +18,7 @@ class GenerateAlphaCommand extends Command
     protected $description = 'Mengisi alpha, izin, atau sakit untuk siswa aktif yang belum absen';
 
     // Menentukan tanggal yang diproses, lalu mengisi absensi yang masih kosong
-    public function handle()
+    public function handle(LeaveAttendanceService $service): int
     {
         $opsi = $this->option('date');
 
@@ -30,7 +31,7 @@ class GenerateAlphaCommand extends Command
                 return 1;
             }
 
-            $this->prosesTanggal($tanggal);
+            $this->prosesTanggal($tanggal, $service);
 
             return 0;
         }
@@ -44,7 +45,7 @@ class GenerateAlphaCommand extends Command
         }
 
         foreach ($daftar as $tanggal) {
-            $this->prosesTanggal($tanggal);
+            $this->prosesTanggal($tanggal, $service);
         }
 
         return 0;
@@ -86,7 +87,7 @@ class GenerateAlphaCommand extends Command
     }
 
     // Mengisi satu tanggal. Akhir pekan dan hari libur dilewati, baris yang sudah ada tidak ditimpa
-    private function prosesTanggal($tanggal)
+    private function prosesTanggal($tanggal, LeaveAttendanceService $service): void
     {
         $teks = $tanggal->toDateString();
 
@@ -126,14 +127,16 @@ class GenerateAlphaCommand extends Command
 
             $cuti = LeaveRequest::where('student_id', $siswa->id)
                 ->where('status', 'approved')
-                ->where('date_from', '<=', $teks)
-                ->where('date_to', '>=', $teks)
+                ->whereDate('date_from', '<=', $teks)
+                ->whereDate('date_to', '>=', $teks)
                 ->first();
 
             $status = 'alpha';
+            $catatan = null;
 
             if ($cuti && ($cuti->type == 'izin' || $cuti->type == 'sakit')) {
                 $status = $cuti->type;
+                $catatan = $service->catatanAbsensi($cuti);
             }
 
             Attendance::create([
@@ -142,6 +145,7 @@ class GenerateAlphaCommand extends Command
                 'status' => $status,
                 'method' => 'system',
                 'recorded_by' => null,
+                'note' => $catatan,
             ]);
 
             if ($status == 'izin') {

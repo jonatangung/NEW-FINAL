@@ -25,6 +25,7 @@ class StudentRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'class_id' => ['required', 'exists:classes,id'],
             'status' => ['required', Rule::in([Student::STATUS_AKTIF, Student::STATUS_NONAKTIF])],
+            'tanggal_masuk' => ['nullable', 'date'],
             'user_id' => [
                 'nullable',
                 Rule::unique('students', 'user_id')->ignore($id),

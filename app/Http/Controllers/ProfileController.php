@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ProfilePasswordUpdateRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,5 +25,12 @@ class ProfileController extends Controller
         $request->user()->update($request->safe()->only(['name', 'username']));
 
         return redirect()->route('profile.edit')->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    public function updatePassword(ProfilePasswordUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->update($request->safe()->only(['password']));
+
+        return back()->with('success', 'Password berhasil diperbarui.');
     }
 }

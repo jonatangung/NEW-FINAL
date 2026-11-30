@@ -15,6 +15,10 @@ class KelasController extends Controller
     {
         return view('admin.classes.index', [
             'classes' => Kelas::withCount('students')->with('homeroomTeacher')->orderBy('name')->get(),
+            'teachers' => Teacher::query()
+                ->join('users', 'users.id', '=', 'teachers.user_id')
+                ->orderBy('users.name')
+                ->pluck('users.name', 'teachers.id'),
         ]);
     }
 

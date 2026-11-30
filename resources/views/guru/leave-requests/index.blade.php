@@ -55,19 +55,17 @@
                 </td>
                 <td>
                   @if ($item->status == 'pending')
-                    <form method="POST" action="{{ route('guru.leave-requests.setujui', $item->id) }}" class="d-inline">
+                    <form method="POST" action="{{ route('guru.leave-requests.setujui', $item->id) }}" class="d-flex align-items-center gap-1">
                       @csrf
                       @method('POST')
+                      <input type="text" name="review_note" class="form-control form-control-sm" style="width: 180px" required minlength="5" placeholder="Catatan wajib (min 5)">
                       <button type="submit" class="btn btn-sm btn-success">Setujui</button>
+                      <button type="submit" formaction="{{ route('guru.leave-requests.tolak', $item->id) }}" class="btn btn-sm btn-danger">Tolak</button>
                     </form>
-                    <form method="POST" action="{{ route('guru.leave-requests.tolak', $item->id) }}" class="d-inline">
-                      @csrf
-                      @method('POST')
-                      <input type="text" name="review_note" class="form-control form-control-sm d-inline-block" style="width: 180px" required minlength="5" placeholder="Catatan wajib (min 5)">
-                      <button type="submit" class="btn btn-sm btn-danger">Tolak</button>
-                    </form>
+                  @elseif ($item->status == 'approved')
+                    <span class="badge bg-success">Berhasil</span>
                   @else
-                    -
+                    <span class="badge bg-danger">Ditolak</span>
                   @endif
                 </td>
               </tr>

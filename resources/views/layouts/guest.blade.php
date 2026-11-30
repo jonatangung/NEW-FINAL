@@ -24,6 +24,8 @@
 
   <!-- Template Main CSS File -->
   <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
+  <!-- Custom Theme CSS -->
+  <link href="{{ asset('assets/css/custom.css') }}" rel="stylesheet">
 </head>
 
 <body>

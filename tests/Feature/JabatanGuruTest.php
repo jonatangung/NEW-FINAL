@@ -161,6 +161,48 @@ class JabatanGuruTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_assign_job_title_from_single_select_to_a_teacher(): void
+    {
+        $admin = User::factory()->role('admin')->create();
+        $user = User::factory()->role('guru')->create();
+        $waliKelas = $this->createJobTitle('wali-kelas-select', JabatanGuru::LEVEL_KELAS_SENDIRI);
+
+        $this->actingAs($admin)
+            ->post(route('admin.teachers.store'), [
+                'user_id' => $user->id,
+                'nip' => 'NIP-SELECT-1',
+                'name' => 'Guru Select',
+                'jabatan_id' => $waliKelas->id,
+            ])
+            ->assertRedirect(route('admin.teachers.index'));
+
+        $teacher = Teacher::query()->where('user_id', $user->id)->sole();
+
+        $this->assertDatabaseHas('guru_jabatan', [
+            'guru_id' => $teacher->id,
+            'jabatan_id' => $waliKelas->id,
+        ]);
+    }
+
+    public function test_admin_can_save_teacher_without_selecting_job_title(): void
+    {
+        $admin = User::factory()->role('admin')->create();
+        $user = User::factory()->role('guru')->create();
+
+        $this->actingAs($admin)
+            ->post(route('admin.teachers.store'), [
+                'user_id' => $user->id,
+                'nip' => 'NIP-SELECT-2',
+                'name' => 'Guru Tanpa Jabatan',
+                'jabatan_id' => '',
+            ])
+            ->assertRedirect(route('admin.teachers.index'));
+
+        $teacher = Teacher::query()->where('user_id', $user->id)->sole();
+
+        $this->assertDatabaseMissing('guru_jabatan', ['guru_id' => $teacher->id]);
+    }
+
     public function test_inactive_job_titles_cannot_be_assigned_to_a_teacher(): void
     {
         $admin = User::factory()->role('admin')->create();

@@ -19,7 +19,7 @@
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="card-title mb-0">Daftar Kelas</h5>
         @if (auth()->user()->hasRole('admin'))
-          <a href="{{ route('admin.classes.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Tambah Kelas</a>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambahKelas"><i class="bi bi-plus-lg"></i> Tambah Kelas</button>
         @endif
       </div>
 
@@ -61,4 +61,29 @@
     </div>
   </div>
 </section>
+
+<div class="modal fade" id="modalTambahKelas" tabindex="-1" aria-labelledby="modalTambahKelasLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalTambahKelasLabel"><i class="bi bi-door-closed text-primary me-2"></i>Tambah Kelas</h5>
+          <p class="modal-subtitle">Isi data kelas baru di bawah ini.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body">
+        @include('admin.classes._form', ['kelas' => new \App\Models\Kelas, 'inModal' => true])
+      </div>
+    </div>
+  </div>
+</div>
+
+@if ($errors->any() && session()->hasOldInput())
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahKelas')).show();
+  });
+</script>
+@endif
 @endsection
