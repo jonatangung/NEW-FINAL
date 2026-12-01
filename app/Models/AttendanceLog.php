@@ -17,7 +17,7 @@ class AttendanceLog extends Model
         'success' => 'Berhasil',
         'not_found' => 'NIS tidak ditemukan',
         'face_mismatch' => 'Wajah tidak cocok',
-        'duplicate' => 'Sudah scan hari ini',
+        'duplicate' => 'Duplikat',
         'out_of_time' => 'Di luar jam scan',
         'error' => 'Terjadi kesalahan',
     ];

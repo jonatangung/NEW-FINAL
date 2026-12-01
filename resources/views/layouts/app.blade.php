@@ -53,6 +53,20 @@
   <!-- Vendor JS Files -->
   <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
   <script src="{{ asset('assets/vendor/simple-datatables/simple-datatables.js') }}"></script>
+  <script>
+    window.__pageDataTables = window.__pageDataTables || [];
+    if (window.simpleDatatables && window.simpleDatatables.DataTable && !window.simpleDatatables.__wrappedForPageSearch) {
+      var __DT = window.simpleDatatables.DataTable;
+      window.simpleDatatables.DataTable = function () {
+        var instance = new (Function.prototype.bind.apply(__DT, [null].concat(Array.prototype.slice.call(arguments))))();
+        try { window.__pageDataTables.push(instance); } catch (e) {}
+        return instance;
+      };
+      window.simpleDatatables.DataTable.prototype = __DT.prototype;
+      Object.keys(__DT).forEach(function (k) { try { window.simpleDatatables.DataTable[k] = __DT[k]; } catch (e) {} });
+      window.simpleDatatables.__wrappedForPageSearch = true;
+    }
+  </script>
 
   <!-- Template Main JS File -->
   <script src="{{ asset('assets/js/main.js') }}"></script>
@@ -61,9 +75,88 @@
     document.addEventListener('DOMContentLoaded', function () {
       if (window.simpleDatatables && window.simpleDatatables.DataTable) {
         document.querySelectorAll('table.datatable').forEach(function (el) {
-          new window.simpleDatatables.DataTable(el);
+          try {
+            new window.simpleDatatables.DataTable(el);
+          } catch (e) {}
         });
       }
+
+      var form = document.getElementById('headerPageSearchForm');
+      var input = document.getElementById('headerPageSearchInput');
+      if (!form || !input) return;
+
+      function clearHighlights(root) {
+        root.querySelectorAll('mark.page-search-hit').forEach(function (mark) {
+          var parent = mark.parentNode;
+          parent.replaceChild(document.createTextNode(mark.textContent), mark);
+          parent.normalize();
+        });
+      }
+
+      function highlightInNode(node, termLower) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          var text = node.nodeValue;
+          var lower = text.toLowerCase();
+          var idx = lower.indexOf(termLower);
+          if (idx === -1) return 0;
+          var frag = document.createDocumentFragment();
+          var last = 0;
+          var count = 0;
+          while (idx !== -1) {
+            if (idx > last) frag.appendChild(document.createTextNode(text.slice(last, idx)));
+            var mark = document.createElement('mark');
+            mark.className = 'page-search-hit';
+            mark.textContent = text.slice(idx, idx + termLower.length);
+            frag.appendChild(mark);
+            count++;
+            last = idx + termLower.length;
+            idx = lower.indexOf(termLower, last);
+          }
+          if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+          node.parentNode.replaceChild(frag, node);
+          return count;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return 0;
+        var tag = node.tagName;
+        if (['SCRIPT','STYLE','NOSCRIPT','MARK','INPUT','TEXTAREA','SELECT','OPTION','BUTTON'].indexOf(tag) !== -1) return 0;
+        if (node.classList && node.classList.contains('search-bar')) return 0;
+        var total = 0;
+        var children = Array.prototype.slice.call(node.childNodes);
+        for (var i = 0; i < children.length; i++) total += highlightInNode(children[i], termLower);
+        return total;
+      }
+
+      function runSearch(term) {
+        var main = document.getElementById('main');
+        if (!main) return;
+        clearHighlights(main);
+        var q = (term || '').trim();
+        var tables = window.__pageDataTables || [];
+        if (!q) {
+          tables.forEach(function (dt) { try { if (dt && dt.search) dt.search(''); } catch (e) {} });
+          input.classList.remove('is-invalid');
+          return;
+        }
+
+        tables.forEach(function (dt) { try { if (dt && dt.search) dt.search(q); } catch (e) {} });
+        var hits = highlightInNode(main, q.toLowerCase());
+        var first = main.querySelector('mark.page-search-hit');
+        if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (tables.length === 0 && hits === 0) {
+          input.classList.add('is-invalid');
+          setTimeout(function () { input.classList.remove('is-invalid'); }, 1200);
+        } else {
+          input.classList.remove('is-invalid');
+        }
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        runSearch(input.value);
+      });
+      input.addEventListener('input', function () {
+        if (!this.value.trim()) runSearch('');
+      });
     });
   </script>
 

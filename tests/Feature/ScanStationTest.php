@@ -117,6 +117,111 @@ class ScanStationTest extends TestCase
         $this->actingAs($this->petugas)
             ->postJson(route('scan.proses'), ['nis' => $siswa->nis])
             ->assertJsonPath('ok', false)
-            ->assertJsonPath('pesan', 'Siswa Uji sudah absen hari ini.');
+            ->assertJsonPath('pesan', 'Siswa Uji sudah tercatat hadir hari ini.');
+
+        $this->assertDatabaseCount('attendance_logs', 0);
+    }
+
+    public function test_siswa_belum_daftar_wajah_ditolak_dan_tidak_dicatat(): void
+    {
+        $siswa = Student::create([
+            'nis' => '2026999',
+            'name' => 'Belum Wajah',
+            'class_id' => $this->kelas->id,
+            'status' => 'aktif',
+        ]);
+
+        $this->actingAs($this->petugas)
+            ->postJson(route('scan.proses'), ['nis' => $siswa->nis])
+            ->assertOk()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('pesan', 'Data wajah Belum Wajah belum terdaftar. Silakan daftar wajah terlebih dahulu.');
+
+        $this->assertDatabaseMissing('attendances', ['student_id' => $siswa->id]);
+        $this->assertDatabaseCount('attendance_logs', 0);
+        $this->assertNull(session('scan_siswa'));
+    }
+
+    public function test_wajah_tidak_cocok_tidak_menyimpan_absensi(): void
+    {
+        $siswa = $this->createStudent();
+
+        $this->actingAs($this->petugas)
+            ->postJson(route('scan.proses'), ['nis' => $siswa->nis])
+            ->assertJsonPath('ok', true);
+
+        $this->actingAs($this->petugas)
+            ->postJson(route('scan.wajah'), ['descriptor' => array_fill(0, 128, 1.0)])
+            ->assertOk()
+            ->assertJsonPath('sukses', false);
+
+        $this->assertDatabaseMissing('attendances', ['student_id' => $siswa->id]);
+        $this->assertDatabaseCount('attendance_logs', 0);
+    }
+
+    public function test_panel_realtime_tidak_menghitung_alpha_dan_bisa_diperbarui_oleh_qr(): void
+    {
+        $siswaAlpha = $this->createStudent(['name' => 'Siswa Alpha']);
+        $siswaHadir = $this->createStudent(['name' => 'Siswa Hadir']);
+
+        Attendance::create([
+            'student_id' => $siswaAlpha->id,
+            'date' => today(),
+            'status' => 'alpha',
+            'method' => 'system',
+        ]);
+
+        $this->actingAs($this->petugas)
+            ->getJson(route('scan.panel'))
+            ->assertOk()
+            ->assertJsonPath('sudah', 0)
+            ->assertJsonPath('belum', 2)
+            ->assertJsonPath('terakhir', null);
+
+        Attendance::create([
+            'student_id' => $siswaHadir->id,
+            'date' => today(),
+            'check_in_at' => now(),
+            'status' => 'hadir',
+            'method' => 'qr_face',
+        ]);
+
+        $this->actingAs($this->petugas)
+            ->getJson(route('scan.panel'))
+            ->assertOk()
+            ->assertJsonPath('sudah', 1)
+            ->assertJsonPath('belum', 1)
+            ->assertJsonPath('terakhir.nama', 'Siswa Hadir');
+    }
+
+    public function test_siswa_berstatus_alpha_masih_bisa_scan_dan_mengganti_alpha(): void
+    {
+        $siswa = $this->createStudent(['name' => 'Siswa Susulan']);
+
+        Attendance::create([
+            'student_id' => $siswa->id,
+            'date' => today(),
+            'status' => 'alpha',
+            'method' => 'system',
+        ]);
+
+        $this->actingAs($this->petugas)
+            ->postJson(route('scan.proses'), ['nis' => $siswa->nis])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('perlu_wajah', true);
+
+        $this->actingAs($this->petugas)
+            ->postJson(route('scan.wajah'), ['descriptor' => array_fill(0, 128, 0.0)])
+            ->assertOk()
+            ->assertJsonPath('sukses', true)
+            ->assertJsonPath('panel.sudah', 1)
+            ->assertJsonPath('panel.belum', 0);
+
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $siswa->id,
+            'status' => 'hadir',
+            'method' => 'nis_face',
+        ]);
     }
 }

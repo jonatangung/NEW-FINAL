@@ -106,6 +106,7 @@ Route::middleware(['auth', 'role:guru'])->group(function () {
 // Petugas Absensi (admin boleh memantau stasiun scan)
 Route::middleware(['auth', 'role:admin,petugas'])->group(function () {
     Route::get('/scan-station', [ScanStationController::class, 'index'])->name('scan.station');
+    Route::get('/scan-station/panel', [ScanStationController::class, 'panelData'])->name('scan.panel');
 
     // Tiga titik scan: cek NIS, verifikasi wajah, dan verifikasi manual
     Route::post('/scan', [ScanStationController::class, 'proses'])

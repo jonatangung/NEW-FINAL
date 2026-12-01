@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceLog;
 use App\Models\SesiAbsensi;
 use App\Models\Setting;
 use App\Models\Student;
@@ -11,6 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
@@ -125,6 +127,7 @@ class QrVerifikasiController extends Controller
         if (Attendance::query()
             ->where('student_id', $siswa->id)
             ->whereDate('date', $sesi->tanggal)
+            ->where('status', '!=', 'alpha')
             ->exists()) {
             return response()->json([
                 'sukses' => false,
@@ -132,21 +135,48 @@ class QrVerifikasiController extends Controller
             ], 409);
         }
 
+        $attendanceStatus = $this->attendanceStatus();
+
         try {
-            Attendance::create([
-                'student_id' => $siswa->id,
-                'date' => $sesi->tanggal->toDateString(),
-                'check_in_at' => now(),
-                'status' => $this->attendanceStatus(),
-                'method' => 'qr_face',
-                'face_score' => round($shortestDistance, 4),
-                'sesi_absensi_id' => $sesi->id,
-                'recorded_by' => $sesi->petugas_id,
-            ]);
+            DB::transaction(function () use ($siswa, $sesi, $attendanceStatus, $shortestDistance): void {
+                $existingAlpha = Attendance::query()
+                    ->where('student_id', $siswa->id)
+                    ->whereDate('date', $sesi->tanggal)
+                    ->where('status', 'alpha')
+                    ->first();
+
+                $attributes = [
+                    'check_in_at' => now(),
+                    'status' => $attendanceStatus,
+                    'method' => 'qr_face',
+                    'face_score' => round($shortestDistance, 4),
+                    'sesi_absensi_id' => $sesi->id,
+                    'recorded_by' => $sesi->petugas_id,
+                    'note' => null,
+                ];
+
+                if ($existingAlpha) {
+                    $existingAlpha->update($attributes);
+                } else {
+                    Attendance::create(array_merge([
+                        'student_id' => $siswa->id,
+                        'date' => $sesi->tanggal->toDateString(),
+                    ], $attributes));
+                }
+
+                AttendanceLog::create([
+                    'student_id' => $siswa->id,
+                    'scan_input' => $siswa->nis,
+                    'result' => 'success',
+                    'face_score' => round($shortestDistance, 4),
+                    'device_info' => 'QR Verifikasi',
+                ]);
+            });
         } catch (QueryException $exception) {
             $alreadyRecorded = Attendance::query()
                 ->where('student_id', $siswa->id)
                 ->whereDate('date', $sesi->tanggal)
+                ->where('status', '!=', 'alpha')
                 ->exists();
 
             if (! $alreadyRecorded) {

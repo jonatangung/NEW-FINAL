@@ -475,7 +475,8 @@ class DashboardTest extends TestCase
         [$from, $to] = [Carbon::parse('2026-09-01'), Carbon::parse('2026-09-30')];
 
         $this->assertSame(21, $reports->hariEfektif($from, $to));
-        $this->assertSame(47.6, $reports->persenHadir($from, $to, null, $this->siswa->id));
+        // Hanya kehadiran pada hari efektif yang dihitung (akhir pekan/libur tidak menambah hadir).
+        $this->assertSame(33.33, $reports->persenHadir($from, $to, null, $this->siswa->id));
     }
 
     public function test_periode_berjalan_dibatasi_tanggal_proses_terakhir(): void
@@ -485,7 +486,9 @@ class DashboardTest extends TestCase
 
         $reports = app(ReportService::class);
 
-        $this->assertSame('2026-11-05', $reports->effectiveEnd(Carbon::parse('2026-11-30'))->toDateString());
-        $this->assertSame(4, $reports->hariEfektif(Carbon::parse('2026-11-02'), Carbon::parse('2026-11-30')));
+        // Laporan menampilkan sampai hari ini agar scan hari ini langsung terlihat;
+        // alpha otomatis tetap dibatasi cutoff oleh alphaCutoffEnd/command.
+        $this->assertSame('2026-11-10', $reports->effectiveEnd(Carbon::parse('2026-11-30'))->toDateString());
+        $this->assertSame('2026-11-09', $reports->alphaCutoffEnd(Carbon::parse('2026-11-30'))->toDateString());
     }
 }

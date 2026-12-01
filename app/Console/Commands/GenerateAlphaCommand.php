@@ -13,37 +13,54 @@ use Illuminate\Console\Command;
 
 class GenerateAlphaCommand extends Command
 {
-    protected $signature = 'attendance:generate-alpha {--date=}';
+    protected $signature = 'attendance:generate-alpha {--date= : Tanggal tunggal YYYY-MM-DD} {--from= : Tanggal mulai YYYY-MM-DD} {--to= : Tanggal akhir YYYY-MM-DD}';
 
     protected $description = 'Mengisi alpha, izin, atau sakit untuk siswa aktif yang belum absen';
 
-    // Menentukan tanggal yang diproses, lalu mengisi absensi yang masih kosong
     public function handle(LeaveAttendanceService $service): int
     {
         $opsi = $this->option('date');
+        $fromOpt = $this->option('from');
+        $toOpt = $this->option('to');
 
         if ($opsi) {
             $tanggal = $this->bacaTanggal($opsi);
-
             if (! $tanggal) {
                 $this->error('Format --date harus YYYY-MM-DD.');
 
                 return 1;
             }
-
             $this->prosesTanggal($tanggal, $service);
 
             return 0;
         }
 
-        $daftar = $this->rentangOtomatis();
+        if ($fromOpt || $toOpt) {
+            $from = $this->bacaTanggal($fromOpt ?: $toOpt);
+            $to = $this->bacaTanggal($toOpt ?: $fromOpt);
+            if (! $from || ! $to) {
+                $this->error('Format --from/--to harus YYYY-MM-DD.');
 
+                return 1;
+            }
+            if ($to->lt($from)) {
+                [$from, $to] = [$to, $from];
+            }
+            $jalan = $from->copy();
+            while ($jalan->lte($to)) {
+                $this->prosesTanggal($jalan->copy(), $service);
+                $jalan->addDay();
+            }
+
+            return 0;
+        }
+
+        $daftar = $this->rentangOtomatis();
         if (count($daftar) == 0) {
             $this->info('Tidak ada tanggal yang perlu diproses.');
 
             return 0;
         }
-
         foreach ($daftar as $tanggal) {
             $this->prosesTanggal($tanggal, $service);
         }
@@ -55,9 +72,10 @@ class GenerateAlphaCommand extends Command
     private function rentangOtomatis()
     {
         $cutoff = substr((string) Setting::get('alpha_cutoff_time', '15:00'), 0, 5);
+        $batasScan = substr((string) Setting::get('batas_scan', $cutoff), 0, 5);
         $akhir = today()->copy()->subDay();
 
-        if (now()->format('H:i') >= $cutoff) {
+        if (now()->format('H:i') >= $batasScan) {
             $akhir = today()->copy();
         }
 

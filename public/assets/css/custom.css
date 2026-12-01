@@ -1167,3 +1167,16 @@ table.datatable-table:focus tr.datatable-cursor > td:first-child { border-left: 
   .register .card { transition: box-shadow 0.2s ease; }
 }
 
+
+/* Header page search highlight */
+mark.page-search-hit {
+  background: #FEF08A;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+#headerPageSearchInput.is-invalid {
+  border-color: #FB7185;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.15);
+}
+

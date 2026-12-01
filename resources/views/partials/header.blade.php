@@ -10,9 +10,9 @@
   </div><!-- End Logo -->
 
   <div class="search-bar">
-    <form class="search-form d-flex align-items-center" method="POST" action="#">
-      <input type="text" name="query" placeholder="Search" title="Enter search keyword">
-      <button type="submit" title="Search"><i class="bi bi-search"></i></button>
+    <form class="search-form d-flex align-items-center" method="GET" action="#" id="headerPageSearchForm" role="search">
+      <input type="text" name="query" id="headerPageSearchInput" placeholder="Cari di halaman ini..." title="Cari teks di menu ini" autocomplete="off">
+      <button type="submit" title="Cari"><i class="bi bi-search"></i></button>
     </form>
   </div><!-- End Search Bar -->
 

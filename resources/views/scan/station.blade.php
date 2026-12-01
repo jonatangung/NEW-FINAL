@@ -63,7 +63,7 @@
             <button type="button" class="btn btn-warning" id="tombolBukaManual">
               <i class="bi bi-person-check me-1"></i> Verifikasi Manual
             </button>
-            <span class="small text-muted ms-2">Wajah gagal dikenali. Petugas boleh mencatat manual dengan alasan.</span>
+            <span class="small text-muted ms-2">Petugas dapat mencatat manual dengan alasan jika diperlukan.</span>
           </div>
 
           <div id="panelManual" class="border rounded p-3 mb-3 d-none">
@@ -218,6 +218,7 @@
     var urlScan = '{{ route('scan.proses') }}';
     var urlWajah = '{{ route('scan.wajah') }}';
     var urlManual = '{{ route('scan.manual') }}';
+    var urlPanel = '{{ route('scan.panel') }}';
     var urlModel = '{{ asset('face-api/model') }}';
 
     // Tahap alur: nis -> wajah -> manual, lalu kembali ke nis
@@ -280,10 +281,21 @@
       lencana.className = 'badge bg-' + (data.status == 'hadir' ? 'success' : 'warning');
     }
 
-    // Memperbarui angka panel dan tabel 10 scan terakhir
+    // Memperbarui angka panel, scan terakhir, dan tabel 10 scan terakhir
     function perbaruiPanel(panel) {
+      if (!panel) {
+        return;
+      }
+
       document.getElementById('sudahScan').textContent = panel.sudah;
       document.getElementById('belumScan').textContent = panel.belum;
+
+      if (panel.terakhir) {
+        perbaruiTerakhir(panel.terakhir);
+      } else {
+        document.getElementById('scanKosong').classList.remove('d-none');
+        document.getElementById('scanIsi').classList.add('d-none');
+      }
 
       var tbody = document.getElementById('daftarLog');
       tbody.textContent = '';
@@ -403,7 +415,7 @@
 
     // Mencoba deteksi tiap setengah detik sampai maksimal 10 detik
     async function deteksiWajah() {
-      if (tahap != 'wajah') {
+      if (tahap != 'wajah' || sibuk) {
         return;
       }
 
@@ -412,10 +424,16 @@
           .withFaceLandmarks()
           .withFaceDescriptor();
 
+        if (tahap != 'wajah' || sibuk) {
+          return;
+        }
+
         gambarKotak(deteksi);
 
         if (deteksi) {
-          statusKamera.textContent = 'Wajah terdeteksi, mencocokkan di server…';
+          sibuk = true;
+          aturTombol();
+          statusKamera.textContent = 'Wajah terdeteksi, mencocokkan di server...';
           kirimWajah(Array.from(deteksi.descriptor));
           return;
         }
@@ -482,13 +500,8 @@
 
         tampilkan(false, data.pesan);
         statusKamera.textContent = 'Wajah tidak cocok.';
-
-        if (data.boleh_manual) {
-          tawarkanManual();
-          return;
-        }
-
-        // Masih ada kesempatan, cari wajah lagi untuk percobaan berikutnya
+        sibuk = false;
+        aturTombol();
         batasWaktu = Date.now() + 10000;
         timerDeteksi = setTimeout(deteksiWajah, 500);
       } catch (e) {
@@ -619,12 +632,7 @@
             }
 
             tampilkan(false, data.pesan);
-
-            if (data.boleh_manual) {
-              tawarkanManual();
-            } else {
-              selesai();
-            }
+            selesai();
           });
         })
         .catch(function () {
@@ -633,8 +641,30 @@
         });
     });
 
+    function muatPanelRealtime() {
+      if (document.hidden) {
+        return;
+      }
+
+      fetch(urlPanel, {
+        headers: {
+          'Accept': 'application/json'
+        }
+      })
+        .then(function (res) {
+          return res.ok ? res.json() : null;
+        })
+        .then(function (data) {
+          if (data) {
+            perbaruiPanel(data);
+          }
+        })
+        .catch(function () {});
+    }
+
     fokus();
     setInterval(fokus, 1500);
+    setInterval(muatPanelRealtime, 5000);
     aturTombol();
 
     document.addEventListener('click', function (e) {
