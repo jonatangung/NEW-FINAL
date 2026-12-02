@@ -19,20 +19,11 @@ return [
         ['label' => 'Data Siswa', 'icon' => 'bi-people', 'route' => 'admin.students.index', 'roles' => ['admin', 'kepsek']],
         ['label' => 'QR Verifikasi Kehadiran', 'icon' => 'bi-qr-code-scan', 'route' => 'petugas.qr-verifikasi.index', 'roles' => ['petugas']],
         ['label' => 'Daftar Wajah', 'icon' => 'bi-person-bounding-box', 'route' => 'admin.face-enrollment.index', 'roles' => ['admin']],
-        [
-            'label' => 'Data Guru',
-            'icon' => 'bi-person-badge',
-            'route' => 'admin.teachers.index',
-            'roles' => ['admin', 'kepsek'],
-            'children' => [
-                ['label' => 'Kelola Jabatan', 'icon' => 'bi-list-check', 'route' => 'admin.jabatan-guru.index', 'roles' => ['admin']],
-            ],
-        ],
-        ['label' => 'Data Kelas', 'icon' => 'bi-door-classroom', 'route' => 'admin.classes.index', 'roles' => ['admin', 'kepsek']],
+        ['label' => 'Data Guru', 'icon' => 'bi-person-badge', 'route' => 'admin.teachers.index', 'roles' => ['admin', 'kepsek']],
+        ['label' => 'Kelola Jabatan', 'icon' => 'bi-list-check', 'route' => 'admin.jabatan-guru.index', 'roles' => ['admin']],
+        ['label' => 'Data Kelas', 'icon' => 'bi-building', 'route' => 'admin.classes.index', 'roles' => ['admin', 'kepsek']],
         ['label' => 'Pengguna', 'icon' => 'bi-person-gear', 'route' => 'admin.users.index', 'roles' => ['admin']],
         ['label' => 'Hari Libur', 'icon' => 'bi-calendar-event', 'route' => 'admin.holidays.index', 'roles' => ['admin', 'kepsek']],
-        ['label' => 'Pengaturan', 'icon' => 'bi-gear', 'route' => 'admin.settings.edit', 'roles' => ['admin']],
-
         ['label' => 'Absensi', 'icon' => 'bi-calendar-check', 'route' => 'admin.attendances.index', 'roles' => ['admin', 'kepsek']],
         ['label' => 'Log Scan', 'icon' => 'bi-journal-text', 'route' => 'admin.attendance-logs.index', 'roles' => ['admin']],
         ['label' => 'Izin / Sakit', 'icon' => 'bi-envelope-exclamation', 'route' => 'admin.leave-requests.index', 'roles' => ['admin', 'kepsek']],
@@ -47,5 +38,6 @@ return [
 
         ['label' => 'Laporan', 'icon' => 'bi-bar-chart', 'route' => 'reports.index', 'roles' => ['admin', 'kepsek']],
         ['label' => 'Laporan Kelas', 'icon' => 'bi-bar-chart', 'route' => 'guru.reports.index', 'roles' => ['guru']],
+        ['label' => 'Pengaturan', 'icon' => 'bi-gear', 'route' => 'staff.settings.index', 'roles' => ['admin', 'petugas']],
     ],
 ];

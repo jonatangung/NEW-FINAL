@@ -50,9 +50,12 @@
           {{-- Langkah 2: kamera + verifikasi wajah --}}
           <div id="panelWajah" class="d-none">
             <div id="sapaan" class="alert alert-success py-2"></div>
-            <p id="statusVerifikasi" class="alert alert-info" role="status">
-              Izinkan penggunaan kamera. Arahkan wajah ke kamera dan tahan posisi.
-            </p>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <p id="statusVerifikasi" class="alert alert-info mb-0 flex-grow-1" role="status">
+                Izinkan penggunaan kamera. Arahkan wajah ke kamera dan tahan posisi.
+              </p>
+              <span id="counterPercobaan" class="badge bg-primary ms-2">Percobaan: 1/5</span>
+            </div>
 
             <div id="panelKamera" class="qr-camera mb-3 d-none">
               <video id="kameraVerifikasi" autoplay muted playsinline></video>
@@ -90,6 +93,7 @@
     const successPanel = document.getElementById('hasilVerifikasi');
     const nameElement = document.getElementById('namaSiswa');
     const detailElement = document.getElementById('detailSiswa');
+    const counterPercobaan = document.getElementById('counterPercobaan');
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const verificationUrl = @json($verificationUrl);
     const cekNisUrl = @json($cekNisUrl);
@@ -100,6 +104,8 @@
     let nisAktif = null;
     let namaAktif = null;
     let siap = false;
+    let percobaan = 1;
+    const MAX_PERCOBAAN = 5;
 
     function setStatus(message, type) {
       status.textContent = message;
@@ -146,6 +152,8 @@
 
         nisAktif = nis;
         namaAktif = result.nama;
+        percobaan = 1;
+        updateCounter();
         panelNis.classList.add('d-none');
         panelWajah.classList.remove('d-none');
         sapaan.textContent = 'Halo, ' + result.nama + '! (' + result.kelas + ')';
@@ -168,7 +176,12 @@
       stableFrames = 0;
       scanning = false;
       setStatus('Arahkan wajah ke kamera dan tahan posisi.', 'info');
+      updateCounter();
       window.setTimeout(scanFrame, 250);
+    }
+
+    function updateCounter() {
+      counterPercobaan.textContent = 'Percobaan: ' + percobaan + '/' + MAX_PERCOBAAN;
     }
 
     async function verifyDescriptor(descriptor) {
@@ -251,6 +264,7 @@
         const attempts = typeof result.percobaan_tersisa === 'number'
           ? ' Sisa percobaan: ' + result.percobaan_tersisa + '.'
           : '';
+        percobaan = MAX_PERCOBAAN - (typeof result.percobaan_tersisa === 'number' ? result.percobaan_tersisa : MAX_PERCOBAAN - 1);
         resetLiveness();
         setStatus(result.pesan + attempts, 'warning');
       } catch (error) {

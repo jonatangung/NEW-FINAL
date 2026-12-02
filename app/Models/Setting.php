@@ -17,8 +17,8 @@ class Setting extends Model
         'batas_scan' => '09:00',
         'alpha_cutoff_time' => '15:00',
         'hari_sekolah' => '1-5',
-        'face_threshold' => '0.5',
-        'max_percobaan_wajah' => '3',
+        'face_threshold' => '0.55',
+        'max_percobaan_wajah' => '5',
         'last_processed_date' => null,
     ];
 

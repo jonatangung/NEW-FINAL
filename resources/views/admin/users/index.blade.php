@@ -27,6 +27,7 @@
         </div>
         <div class="col-auto">
           <button class="btn btn-outline-primary btn-sm" type="submit"><i class="bi bi-search"></i> Cari</button>
+          <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
         </div>
       </form>
 
@@ -59,7 +60,7 @@
                 @endif
               </td>
               <td class="text-end">
-                <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditUser{{ $user->id }}"><i class="bi bi-pencil"></i></button>
                 <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline" onsubmit="return confirm('Hapus pengguna ini?')">
                   @csrf
                   @method('DELETE')
@@ -89,16 +90,37 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>
       <div class="modal-body">
-        @include('admin.users._form', ['user' => new \App\Models\User, 'inModal' => true])
+        @include('admin.users._form', ['user' => new \App\Models\User, 'inModal' => true, 'idPrefix' => 'add_'])
       </div>
     </div>
   </div>
 </div>
 
-@if ($errors->any() && session()->hasOldInput())
+@foreach ($users as $user)
+  <div class="modal fade" id="modalEditUser{{ $user->id }}" tabindex="-1" aria-labelledby="modalEditUserLabel{{ $user->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="modalEditUserLabel{{ $user->id }}"><i class="bi bi-person-plus text-primary me-2"></i>Edit Pengguna</h5>
+            <p class="modal-subtitle">Ubah data pengguna di bawah ini.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          @include('admin.users._form', ['user' => $user, 'inModal' => true, 'idPrefix' => 'edit_'.$user->id.'_'])
+        </div>
+      </div>
+    </div>
+  </div>
+@endforeach
+
+@if ($errors->any() && old('_form'))
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahUser')).show();
+    var f = @json(old('_form'));
+    var id = f === 'add_' ? 'modalTambahUser' : (f.startsWith('edit_') ? 'modalEditUser' + f.replace('edit_','').replace(/_$/,'') : null);
+    if (id && document.getElementById(id)) bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
   });
 </script>
 @endif

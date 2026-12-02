@@ -107,6 +107,7 @@ Route::middleware(['auth', 'role:guru'])->group(function () {
 Route::middleware(['auth', 'role:admin,petugas'])->group(function () {
     Route::get('/scan-station', [ScanStationController::class, 'index'])->name('scan.station');
     Route::get('/scan-station/panel', [ScanStationController::class, 'panelData'])->name('scan.panel');
+    Route::get('/pengaturan', [SettingController::class, 'index'])->name('staff.settings.index');
 
     // Tiga titik scan: cek NIS, verifikasi wajah, dan verifikasi manual
     Route::post('/scan', [ScanStationController::class, 'proses'])
@@ -120,6 +121,11 @@ Route::middleware(['auth', 'role:admin,petugas'])->group(function () {
     Route::post('/scan/manual', [ScanStationController::class, 'manual'])
         ->middleware('throttle:30,1')
         ->name('scan.manual');
+
+    Route::get('/pengaturan/batas-scan', [SettingController::class, 'editScanLimit'])
+        ->name('staff.settings.scan-limit.edit');
+    Route::put('/pengaturan/batas-scan', [SettingController::class, 'updateScanLimit'])
+        ->name('staff.settings.scan-limit.update');
 });
 
 // QR verifikasi kehadiran hanya dapat dikelola oleh petugas.

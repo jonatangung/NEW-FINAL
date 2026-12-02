@@ -44,7 +44,7 @@
               <td>{{ $teacher->homeroomClasses->pluck('name')->implode(', ') ?: '-' }}</td>
               @if (auth()->user()->hasRole('admin'))
                 <td class="text-end">
-                  <a href="{{ route('admin.teachers.edit', $teacher) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                  <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditGuru{{ $teacher->id }}"><i class="bi bi-pencil"></i></button>
                   <form method="POST" action="{{ route('admin.teachers.destroy', $teacher) }}" class="d-inline" onsubmit="return confirm('Hapus data guru ini?')">
                     @csrf
                     @method('DELETE')
@@ -62,27 +62,50 @@
   </div>
 </section>
 
-<div class="modal fade" id="modalTambahGuru" tabindex="-1" aria-labelledby="modalTambahGuruLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div>
-          <h5 class="modal-title" id="modalTambahGuruLabel"><i class="bi bi-person-badge text-primary me-2"></i>Tambah Guru</h5>
-          <p class="modal-subtitle">Isi data guru baru di bawah ini.</p>
+@if (auth()->user()->hasRole('admin'))
+  <div class="modal fade" id="modalTambahGuru" tabindex="-1" aria-labelledby="modalTambahGuruLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="modalTambahGuruLabel"><i class="bi bi-person-badge text-primary me-2"></i>Tambah Guru</h5>
+            <p class="modal-subtitle">Isi data guru baru di bawah ini.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-      </div>
-      <div class="modal-body">
-        @include('admin.teachers._form', ['teacher' => new \App\Models\Teacher, 'inModal' => true])
+        <div class="modal-body">
+          @include('admin.teachers._form', ['teacher' => new \App\Models\Teacher, 'inModal' => true, 'idPrefix' => 'add_', 'jabatanNonaktifTerpilih' => collect()])
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-@if ($errors->any() && session()->hasOldInput())
+  @foreach ($teachers as $teacher)
+    <div class="modal fade" id="modalEditGuru{{ $teacher->id }}" tabindex="-1" aria-labelledby="modalEditGuruLabel{{ $teacher->id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title" id="modalEditGuruLabel{{ $teacher->id }}"><i class="bi bi-person-badge text-primary me-2"></i>Edit Guru</h5>
+              <p class="modal-subtitle">Ubah data guru di bawah ini.</p>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            @include('admin.teachers._form', ['teacher' => $teacher, 'inModal' => true, 'idPrefix' => 'edit_'.$teacher->id.'_', 'candidateUsers' => $candidateUsersFor($teacher->user_id), 'jabatanNonaktifTerpilih' => $teacher->jabatanGuru->where('aktif', false)])
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
+@endif
+
+@if ($errors->any() && old('_form'))
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahGuru')).show();
+    var f = @json(old('_form'));
+    var id = f === 'add_' ? 'modalTambahGuru' : (f.startsWith('edit_') ? 'modalEditGuru' + f.replace('edit_','').replace(/_$/,'') : null);
+    if (id && document.getElementById(id)) bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
   });
 </script>
 @endif

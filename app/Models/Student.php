@@ -57,6 +57,12 @@ class Student extends Model
     protected function faceEnrolledAt(): Attribute
     {
         return Attribute::get(function () {
+            if (array_key_exists('face_samples_max_created_at', $this->attributes)) {
+                $latestEnrollment = $this->attributes['face_samples_max_created_at'];
+
+                return $latestEnrollment === null ? null : Carbon::parse($latestEnrollment);
+            }
+
             $max = $this->faceSamples()->max('created_at');
 
             return $max === null ? null : Carbon::parse($max);

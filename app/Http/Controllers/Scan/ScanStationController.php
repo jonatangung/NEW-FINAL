@@ -8,12 +8,17 @@ use App\Models\AttendanceLog;
 use App\Models\Holiday;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Models\StudentFaceSample;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ScanStationController extends Controller
 {
+    private const FACE_ATTEMPT_LOCK_MINUTES = 5;
+
     // Menampilkan halaman stasiun scan beserta panel hari ini
     public function index()
     {
@@ -81,8 +86,19 @@ class ScanStationController extends Controller
             return $this->gagal('Hari ini hari libur: '.$libur->description.'.');
         }
 
-        if ($siswa->faceSamples()->count() === 0) {
+        if ($siswa->faceSamples()->count() < 3) {
             return $this->gagal('Data wajah '.$siswa->name.' belum terdaftar. Silakan daftar wajah terlebih dahulu.');
+        }
+
+        $maxPercobaan = max(1, (int) Setting::get('max_percobaan_wajah', '5'));
+        if ($this->faceVerificationLocked($siswa->id, $maxPercobaan)) {
+            return response()->json([
+                'ok' => false,
+                'sukses' => false,
+                'locked' => true,
+                'pesan' => 'Batas percobaan wajah tercapai. NIS ini dikunci sementara selama '.self::FACE_ATTEMPT_LOCK_MINUTES.' menit.',
+                'panel' => $this->panel(),
+            ]);
         }
 
         if ($this->hasRecordedAttendanceToday($siswa->id)) {
@@ -93,15 +109,18 @@ class ScanStationController extends Controller
             return $this->gagal('Sudah lewat batas jam scan ('.Setting::get('batas_scan').'), absensi ditolak.');
         }
 
+        // Reset percobaan wajah saat NIS divalidasi berhasil
+        $this->clearFaceVerificationLock($siswa->id);
+
         $request->session()->put('scan_siswa', [
             'id' => $siswa->id,
             'waktu' => time(),
-            'percobaan' => 0,
         ]);
 
         return response()->json([
             'ok' => true,
             'nama' => $siswa->name,
+            'nis' => $siswa->nis,
             'kelas' => $siswa->kelas ? $siswa->kelas->name : '-',
             'perlu_wajah' => true,
             'panel' => $this->panel(),
@@ -112,8 +131,9 @@ class ScanStationController extends Controller
     public function wajah(Request $request)
     {
         $request->validate([
-            'descriptor' => 'required|array|size:128',
-            'descriptor.*' => 'numeric|between:-10,10',
+            'descriptors' => ['required', 'array', 'min:3', 'max:5'],
+            'descriptors.*' => ['required', 'array', 'size:128'],
+            'descriptors.*.*' => ['required', 'numeric', 'between:-2,2'],
         ]);
 
         $siswa = $this->siswaSession($request);
@@ -121,24 +141,81 @@ class ScanStationController extends Controller
             return $this->gagal('Sesi verifikasi tidak ada atau sudah kedaluwarsa. Silakan input NIS ulang.');
         }
 
-        if ($siswa->faceSamples->isEmpty()) {
+        if ($siswa->faceSamples->count() < 3) {
             $request->session()->forget('scan_siswa');
 
             return $this->gagal('Data wajah '.$siswa->name.' belum terdaftar. Silakan daftar wajah terlebih dahulu.');
         }
 
-        $jarak = $this->jarakTerkecil($request->descriptor, $siswa->faceSamples->pluck('descriptor'));
-        $ambang = (float) Setting::get('face_threshold', '0.5');
+        $jarakTerbesar = 0.0;
+        foreach ($request->input('descriptors') as $descriptor) {
+            foreach ($descriptor as $coordinate) {
+                if (! is_finite((float) $coordinate)) {
+                    return response()->json([
+                        'sukses' => false,
+                        'pesan' => 'Descriptor wajah berisi angka yang tidak valid.',
+                    ], 422);
+                }
+            }
 
-        if ($jarak >= $ambang) {
-            $sesi = $request->session()->get('scan_siswa');
-            $sesi['percobaan'] = ((int) ($sesi['percobaan'] ?? 0)) + 1;
-            $request->session()->put('scan_siswa', $sesi);
+            $jarakSiswaIni = $this->jarakTerkecil($descriptor, $siswa->faceSamples->pluck('descriptor'));
+            $jarakTerbesar = max($jarakTerbesar, $jarakSiswaIni);
+        }
+
+        $ambang = (float) Setting::get('face_threshold', '0.55');
+        $wajahAmbiguDenganSiswaLain = false;
+
+        if ($jarakTerbesar <= $ambang) {
+            $sampelSiswaLain = StudentFaceSample::query()
+                ->where('student_id', '!=', $siswa->id)
+                ->get(['descriptor'])
+                ->pluck('descriptor');
+
+            foreach ($request->input('descriptors') as $descriptor) {
+                $jarakSiswaLain = $this->jarakTerkecil($descriptor, $sampelSiswaLain);
+                if ($jarakSiswaLain <= $ambang) {
+                    $wajahAmbiguDenganSiswaLain = true;
+                    break;
+                }
+            }
+        }
+
+        if ($jarakTerbesar > $ambang || $wajahAmbiguDenganSiswaLain) {
+            $maxPercobaan = max(1, (int) Setting::get('max_percobaan_wajah', '5'));
+            $hasilPercobaan = $this->catatPercobaanGagal($siswa, $maxPercobaan);
+
+            if ($hasilPercobaan['busy']) {
+                return response()->json([
+                    'sukses' => false,
+                    'pesan' => 'Verifikasi sedang diproses. Silakan coba kembali.',
+                    'panel' => $this->panel(),
+                ], 429);
+            }
+
+            AttendanceLog::create([
+                'student_id' => $siswa->id,
+                'scan_input' => $siswa->nis,
+                'result' => 'face_mismatch',
+                'face_score' => round($jarakTerbesar, 4),
+                'device_info' => $hasilPercobaan['locked']
+                    ? 'Dikunci sementara setelah '.$hasilPercobaan['attempts'].' percobaan gagal'
+                    : 'Percobaan wajah '.$hasilPercobaan['attempts'].'/'.$maxPercobaan,
+            ]);
+
+            if ($hasilPercobaan['locked']) {
+                $request->session()->forget('scan_siswa');
+            }
 
             return response()->json([
                 'sukses' => false,
-                'pesan' => 'Wajah tidak cocok dengan data '.$siswa->name.'. Silakan coba lagi.',
-                'percobaan' => $sesi['percobaan'],
+                'pesan' => $hasilPercobaan['locked']
+                    ? 'Batas percobaan wajah tercapai. NIS ini dikunci sementara selama '.self::FACE_ATTEMPT_LOCK_MINUTES.' menit.'
+                    : ($wajahAmbiguDenganSiswaLain
+                        ? 'Wajah cocok dengan lebih dari satu profil siswa. Pastikan NIS dan wajah yang dipindai berasal dari siswa yang sama.'
+                        : 'Wajah tidak cocok dengan data '.$siswa->name.'. Silakan coba lagi.'),
+                'percobaan' => $hasilPercobaan['attempts'],
+                'percobaan_tersisa' => max(0, $maxPercobaan - $hasilPercobaan['attempts']),
+                'locked' => $hasilPercobaan['locked'],
                 'panel' => $this->panel(),
             ]);
         }
@@ -157,12 +234,12 @@ class ScanStationController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($siswa, $status, $jarak) {
+            DB::transaction(function () use ($siswa, $status, $jarakTerbesar) {
                 $this->saveTodayAttendance($siswa, [
                     'check_in_at' => now(),
                     'status' => $status,
                     'method' => 'nis_face',
-                    'face_score' => round($jarak, 4),
+                    'face_score' => round($jarakTerbesar, 4),
                     'note' => null,
                     'recorded_by' => null,
                 ]);
@@ -171,7 +248,7 @@ class ScanStationController extends Controller
                     'student_id' => $siswa->id,
                     'scan_input' => $siswa->nis,
                     'result' => 'success',
-                    'face_score' => round($jarak, 4),
+                    'face_score' => round($jarakTerbesar, 4),
                 ]);
             });
         } catch (QueryException $e) {
@@ -183,6 +260,7 @@ class ScanStationController extends Controller
         }
 
         $request->session()->forget('scan_siswa');
+        $this->clearFaceVerificationLock($siswa->id);
 
         return response()->json([
             'sukses' => true,
@@ -191,7 +269,7 @@ class ScanStationController extends Controller
             'kelas' => $siswa->kelas ? $siswa->kelas->name : '-',
             'status' => $status,
             'jam' => now()->format('H:i:s'),
-            'jarak' => round($jarak, 4),
+            'jarak' => round($jarakTerbesar, 4),
             'panel' => $this->panel(),
         ]);
     }
@@ -206,6 +284,12 @@ class ScanStationController extends Controller
         $siswa = $this->siswaSession($request);
         if (! $siswa) {
             return $this->gagal('Sesi verifikasi tidak ada atau sudah kedaluwarsa. Silakan input NIS ulang.');
+        }
+
+        if ($siswa->status !== 'aktif') {
+            $request->session()->forget('scan_siswa');
+
+            return $this->gagal('Siswa tidak aktif. Absensi ditolak.');
         }
 
         if ($this->hasRecordedAttendanceToday($siswa->id)) {
@@ -248,6 +332,7 @@ class ScanStationController extends Controller
         }
 
         $request->session()->forget('scan_siswa');
+        $this->clearFaceVerificationLock($siswa->id);
 
         return response()->json([
             'sukses' => true,
@@ -294,7 +379,9 @@ class ScanStationController extends Controller
             return null;
         }
 
-        return Student::with(['kelas', 'faceSamples'])->find($sesi['id']);
+        return Student::with(['kelas', 'faceSamples'])
+            ->where('status', 'aktif')
+            ->find($sesi['id']);
     }
 
     // Jarak Euclidean terkecil antara descriptor kiriman dan semua sampel milik siswa
@@ -326,19 +413,83 @@ class ScanStationController extends Controller
     }
 
     // Status absensi dari jam sekarang: hadir, terlambat, atau null jika sudah lewat batas scan
-    private function statusDariJam()
+    private function statusDariJam(): ?string
     {
         $jam = now()->format('H:i');
+        $jamMasuk = substr(Setting::get('jam_masuk', '07:00'), 0, 5);
+        $batasScan = substr(Setting::get('batas_scan', '09:00'), 0, 5);
 
-        if ($jam <= substr(Setting::get('batas_terlambat'), 0, 5)) {
-            return 'hadir';
+        if ($jam > $batasScan) {
+            return null;
         }
 
-        if ($jam <= substr(Setting::get('batas_scan'), 0, 5)) {
-            return 'terlambat';
+        return $jam <= $jamMasuk ? 'hadir' : 'terlambat';
+    }
+
+    private function faceVerificationLocked(int $studentId, int $maxAttempts): bool
+    {
+        $lockedKey = 'scan-face-locked:'.$studentId;
+
+        if (Cache::get($lockedKey, false)) {
+            return true;
         }
 
-        return null;
+        $attempts = (int) Cache::get('scan-face-attempts:'.$studentId, 0);
+        if ($attempts < $maxAttempts) {
+            return false;
+        }
+
+        Cache::put($lockedKey, true, now()->addMinutes(self::FACE_ATTEMPT_LOCK_MINUTES));
+
+        return true;
+    }
+
+    /**
+     * @return array{attempts: int, locked: bool, busy: bool}
+     */
+    private function catatPercobaanGagal(Student $student, int $maxAttempts): array
+    {
+        $attemptKey = 'scan-face-attempts:'.$student->id;
+        $lockedKey = 'scan-face-locked:'.$student->id;
+
+        try {
+            return Cache::lock('scan-face-attempt-lock:'.$student->id, 10)
+                ->block(5, function () use ($attemptKey, $lockedKey, $maxAttempts): array {
+                    if (Cache::get($lockedKey, false)) {
+                        return [
+                            'attempts' => (int) Cache::get($attemptKey, $maxAttempts),
+                            'locked' => true,
+                            'busy' => false,
+                        ];
+                    }
+
+                    Cache::add($attemptKey, 0, now()->addMinutes(self::FACE_ATTEMPT_LOCK_MINUTES));
+                    $attempts = (int) Cache::increment($attemptKey);
+                    $locked = $attempts >= $maxAttempts;
+
+                    if ($locked) {
+                        Cache::put($lockedKey, true, now()->addMinutes(self::FACE_ATTEMPT_LOCK_MINUTES));
+                    }
+
+                    return [
+                        'attempts' => $attempts,
+                        'locked' => $locked,
+                        'busy' => false,
+                    ];
+                });
+        } catch (LockTimeoutException) {
+            return [
+                'attempts' => 0,
+                'locked' => false,
+                'busy' => true,
+            ];
+        }
+    }
+
+    private function clearFaceVerificationLock(int $studentId): void
+    {
+        Cache::forget('scan-face-attempts:'.$studentId);
+        Cache::forget('scan-face-locked:'.$studentId);
     }
 
     private function hasRecordedAttendanceToday(int $studentId): bool

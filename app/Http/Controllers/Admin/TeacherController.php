@@ -22,6 +22,7 @@ class TeacherController extends Controller
                 ->with('user', 'homeroomClasses', 'jabatanGuru')
                 ->get(),
             'candidateUsers' => $this->candidateUsers(),
+            'candidateUsersFor' => fn (?int $currentUserId = null) => $this->candidateUsers($currentUserId),
             'jabatanAktif' => JabatanGuru::query()->where('aktif', true)->orderBy('nama')->get(),
             'jabatanNonaktifTerpilih' => collect(),
         ]);

@@ -30,6 +30,7 @@ class StudentController extends Controller
             'students' => $students,
             'classes' => Kelas::orderBy('name')->pluck('name', 'id'),
             'candidateUsers' => $this->candidateUsers(),
+            'candidateUsersFor' => fn (?int $currentUserId = null) => $this->candidateUsers($currentUserId),
         ]);
     }
 

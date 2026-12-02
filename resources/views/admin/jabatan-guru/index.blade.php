@@ -49,9 +49,9 @@
                 </td>
                 <td>{{ $jabatanGuru->teachers_count }}</td>
                 <td class="text-end text-nowrap">
-                  <a href="{{ route('admin.jabatan-guru.edit', $jabatanGuru) }}" class="btn btn-sm btn-outline-primary" aria-label="Ubah jabatan">
+                  <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditJabatan{{ $jabatanGuru->id }}" aria-label="Ubah jabatan">
                     <i class="bi bi-pencil"></i>
-                  </a>
+                  </button>
                   <form method="POST" action="{{ route('admin.jabatan-guru.toggle', $jabatanGuru) }}" class="d-inline">
                     @csrf
                     @method('PATCH')
@@ -92,16 +92,37 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>
       <div class="modal-body">
-        @include('admin.jabatan-guru._form', ['jabatanGuru' => new \App\Models\JabatanGuru, 'inModal' => true])
+        @include('admin.jabatan-guru._form', ['jabatanGuru' => new \App\Models\JabatanGuru, 'inModal' => true, 'idPrefix' => 'add_', 'levels' => $levels])
       </div>
     </div>
   </div>
 </div>
 
-@if ($errors->any() && session()->hasOldInput())
+@foreach ($jabatan as $jabatanGuru)
+  <div class="modal fade" id="modalEditJabatan{{ $jabatanGuru->id }}" tabindex="-1" aria-labelledby="modalEditJabatanLabel{{ $jabatanGuru->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="modalEditJabatanLabel{{ $jabatanGuru->id }}"><i class="bi bi-person-badge text-primary me-2"></i>Edit Jabatan Guru</h5>
+            <p class="modal-subtitle">Ubah data jabatan di bawah ini.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          @include('admin.jabatan-guru._form', ['jabatanGuru' => $jabatanGuru, 'inModal' => true, 'idPrefix' => 'edit_'.$jabatanGuru->id.'_', 'levels' => $levels])
+        </div>
+      </div>
+    </div>
+  </div>
+@endforeach
+
+@if ($errors->any() && old('_form'))
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahJabatan')).show();
+    var f = @json(old('_form'));
+    var id = f === 'add_' ? 'modalTambahJabatan' : (f.startsWith('edit_') ? 'modalEditJabatan' + f.replace('edit_','').replace(/_$/,'') : null);
+    if (id && document.getElementById(id)) bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
   });
 </script>
 @endif

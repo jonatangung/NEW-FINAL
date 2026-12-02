@@ -37,14 +37,14 @@
               <td>{{ $holiday->date->translatedFormat('l, d F Y') }}</td>
               <td>{{ $holiday->description }}</td>
               @if (auth()->user()->hasRole('admin'))
-                <td class="text-end">
-                  <a href="{{ route('admin.holidays.edit', $holiday) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
-                  <form method="POST" action="{{ route('admin.holidays.destroy', $holiday) }}" class="d-inline" onsubmit="return confirm('Hapus hari libur ini?')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
-                  </form>
-                </td>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditLibur{{ $holiday->id }}"><i class="bi bi-pencil"></i></button>
+                <form method="POST" action="{{ route('admin.holidays.destroy', $holiday) }}" class="d-inline" onsubmit="return confirm('Hapus hari libur ini?')">
+                  @csrf
+                  @method('DELETE')
+                  <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
               @endif
             </tr>
           @empty
@@ -56,27 +56,50 @@
   </div>
 </section>
 
-<div class="modal fade" id="modalTambahLibur" tabindex="-1" aria-labelledby="modalTambahLiburLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div>
-          <h5 class="modal-title" id="modalTambahLiburLabel"><i class="bi bi-calendar-plus text-primary me-2"></i>Tambah Hari Libur</h5>
-          <p class="modal-subtitle">Isi data hari libur baru di bawah ini.</p>
+@if (auth()->user()->hasRole('admin'))
+  <div class="modal fade" id="modalTambahLibur" tabindex="-1" aria-labelledby="modalTambahLiburLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="modalTambahLiburLabel"><i class="bi bi-calendar-event text-primary me-2"></i>Tambah Hari Libur</h5>
+            <p class="modal-subtitle">Isi data hari libur baru di bawah ini.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-      </div>
-      <div class="modal-body">
-        @include('admin.holidays._form', ['holiday' => new \App\Models\Holiday, 'inModal' => true])
+        <div class="modal-body">
+          @include('admin.holidays._form', ['holiday' => new \App\Models\Holiday, 'inModal' => true, 'idPrefix' => 'add_'])
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-@if ($errors->any() && session()->hasOldInput())
+  @foreach ($holidays as $holiday)
+    <div class="modal fade" id="modalEditLibur{{ $holiday->id }}" tabindex="-1" aria-labelledby="modalEditLiburLabel{{ $holiday->id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title" id="modalEditLiburLabel{{ $holiday->id }}"><i class="bi bi-calendar-event text-primary me-2"></i>Edit Hari Libur</h5>
+              <p class="modal-subtitle">Ubah data hari libur di bawah ini.</p>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            @include('admin.holidays._form', ['holiday' => $holiday, 'inModal' => true, 'idPrefix' => 'edit_'.$holiday->id.'_'])
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
+@endif
+
+@if ($errors->any() && old('_form'))
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahLibur')).show();
+    var f = @json(old('_form'));
+    var id = f === 'add_' ? 'modalTambahLibur' : (f.startsWith('edit_') ? 'modalEditLibur' + f.replace('edit_','').replace(/_$/,'') : null);
+    if (id && document.getElementById(id)) bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
   });
 </script>
 @endif

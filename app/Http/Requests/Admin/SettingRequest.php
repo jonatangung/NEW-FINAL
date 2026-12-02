@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class SettingRequest extends FormRequest
 {
@@ -31,6 +32,28 @@ class SettingRequest extends FormRequest
     {
         return [
             'hari_sekolah.regex' => 'Format hari sekolah contoh: 1-5 (0=Minggu, 1=Senin, ..., 6=Sabtu).',
+        ];
+    }
+
+    /**
+     * @return array<int, \Closure>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->hasAny(['jam_masuk', 'batas_terlambat', 'batas_scan'])) {
+                    return;
+                }
+
+                if ($this->input('batas_terlambat') < $this->input('jam_masuk')) {
+                    $validator->errors()->add('batas_terlambat', 'Batas terlambat harus sama dengan atau setelah jam masuk.');
+                }
+
+                if ($this->input('batas_scan') < $this->input('batas_terlambat')) {
+                    $validator->errors()->add('batas_scan', 'Batas scan harus sama dengan atau setelah batas terlambat.');
+                }
+            },
         ];
     }
 }

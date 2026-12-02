@@ -30,6 +30,7 @@
         </div>
         <div class="col-auto">
           <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i> Tampilkan Siswa</button>
+          <a href="{{ route('admin.face-enrollment.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset</a>
         </div>
       </form>
 
@@ -69,7 +70,7 @@
               @forelse ($siswa as $s)
                 @php
                   $jumlah = $s->face_samples_count;
-                  $terdaftar = $jumlah > 0;
+                  $terdaftar = $jumlah >= 3;
                 @endphp
                 <tr>
                   <td>{{ $s->nis }}</td>

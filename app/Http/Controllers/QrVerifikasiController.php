@@ -71,7 +71,7 @@ class QrVerifikasiController extends Controller
         $validated = $request->validate([
             'nis' => ['required', 'string', 'max:20'],
             'descriptor' => ['required', 'array', 'size:128'],
-            'descriptor.*' => ['required', 'numeric', 'between:-1,1'],
+            'descriptor.*' => ['required', 'numeric'],
             'liveness_passed' => ['required', 'boolean'],
         ]);
 
@@ -100,8 +100,12 @@ class QrVerifikasiController extends Controller
             return $this->failedAttempt($sesi, $nis, 'Verifikasi kedipan dan gerakan kepala belum berhasil.');
         }
 
-        $descriptor = array_map('floatval', array_values($validated['descriptor']));
-        $threshold = (float) Setting::get('face_threshold', '0.5');
+        $descriptor = $this->normalizeDescriptor($validated['descriptor']);
+        if ($descriptor === null) {
+            return $this->failedAttempt($sesi, $nis, 'Data wajah dari kamera tidak valid. Coba lagi.');
+        }
+
+        $threshold = $this->faceThreshold();
         $shortestDistance = INF;
 
         foreach ($siswa->faceSamples as $sample) {
@@ -121,7 +125,7 @@ class QrVerifikasiController extends Controller
                 'threshold' => $threshold,
             ]);
 
-            return $this->failedAttempt($sesi, $nis, 'Wajah tidak cocok dengan data '.$siswa->name.'.');
+            return $this->failedAttempt($sesi, $nis, 'Wajah tidak cocok dengan data '.$siswa->name.'. Jarak '.number_format($shortestDistance, 4).' > ambang '.number_format($threshold, 2).'.');
         }
 
         if (Attendance::query()
@@ -279,22 +283,51 @@ class QrVerifikasiController extends Controller
      */
     private function descriptorDistance(array $descriptor, mixed $sample): ?float
     {
-        if (! is_array($sample) || count($sample) !== 128) {
+        $normalized = $this->normalizeDescriptor($sample);
+        if ($normalized === null) {
             return null;
         }
 
         $sum = 0.0;
-
-        foreach (array_values($sample) as $index => $coordinate) {
-            if (! is_numeric($coordinate) || ! is_finite((float) $coordinate)) {
-                return null;
-            }
-
-            $difference = $descriptor[$index] - (float) $coordinate;
+        foreach ($normalized as $index => $coordinate) {
+            $difference = $descriptor[$index] - $coordinate;
             $sum += $difference * $difference;
         }
 
         return sqrt($sum);
+    }
+
+    /**
+     * @return array<int, float>|null
+     */
+    private function normalizeDescriptor(mixed $raw): ?array
+    {
+        if (! is_array($raw) || count($raw) !== 128) {
+            return null;
+        }
+
+        $normalized = [];
+        foreach (array_values($raw) as $value) {
+            if (! is_numeric($value)) {
+                return null;
+            }
+
+            $float = (float) $value;
+            if (! is_finite($float) || $float < -2.0 || $float > 2.0) {
+                return null;
+            }
+
+            $normalized[] = $float;
+        }
+
+        return $normalized;
+    }
+
+    private function faceThreshold(): float
+    {
+        $threshold = (float) Setting::get('face_threshold', '0.55');
+
+        return max(0.2, min(0.9, $threshold));
     }
 
     private function attendanceStatus(): string

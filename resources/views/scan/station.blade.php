@@ -6,6 +6,8 @@
 <style>
   .kotak-kamera {
     position: relative;
+    aspect-ratio: 16 / 9;
+    min-height: 240px;
     background: #000;
     border-radius: 8px;
     overflow: hidden;
@@ -15,6 +17,7 @@
     display: block;
     width: 100%;
     height: 100%;
+    object-fit: cover;
   }
 
   .kotak-kamera canvas {
@@ -93,7 +96,15 @@
             <canvas id="overlay"></canvas>
           </div>
 
-          <div class="small text-muted" id="statusKamera">Menyiapkan model wajah dan kamera…</div>
+          <button type="button" class="btn btn-outline-primary btn-sm mb-2" id="tombolKamera">
+            <i class="bi bi-camera-video me-1"></i> Aktifkan / Coba Lagi Kamera
+          </button>
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="small text-muted" id="statusKamera" role="status" aria-live="polite">
+              Menyiapkan model wajah dan kamera…
+            </div>
+            <span id="counterPercobaan" class="badge bg-primary d-none">Percobaan: 1/5</span>
+          </div>
         </div>
       </div>
     </div>
@@ -201,6 +212,7 @@
 
 @push('scripts')
 <script src="{{ asset('face-api/face-api.js') }}"></script>
+<script src="{{ asset('face-api/face-quality.js') }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var input = document.getElementById('nis');
@@ -210,9 +222,11 @@
     var video = document.getElementById('video');
     var overlay = document.getElementById('overlay');
     var statusKamera = document.getElementById('statusKamera');
+    var tombolKamera = document.getElementById('tombolKamera');
     var aksiManual = document.getElementById('aksiManual');
     var panelManual = document.getElementById('panelManual');
     var alasanManual = document.getElementById('alasanManual');
+    var counterPercobaan = document.getElementById('counterPercobaan');
 
     var token = document.querySelector('meta[name="csrf-token"]').content;
     var urlScan = '{{ route('scan.proses') }}';
@@ -224,9 +238,20 @@
     // Tahap alur: nis -> wajah -> manual, lalu kembali ke nis
     var tahap = 'nis';
     var siap = false;
+    var kameraSiap = false;
+    var prosesNyalakanKamera = null;
+    var pesanErrorKamera = '';
+    var pesanErrorModel = '';
     var sibuk = false;
     var batasWaktu = 0;
     var timerDeteksi = null;
+    var urutanFrame = [];
+    var kotakSebelumnya = null;
+    var waktuMulaiFrame = 0;
+    var jumlahFrameVerifikasi = 5;
+    var intervalFrame = 250;
+    var percobaan = 1;
+    var maxPercobaan = 5;
 
     // Detektor yang sama dengan halaman pendaftaran wajah
     var opsiDetektor = { minConfidence: 0.5 };
@@ -241,7 +266,7 @@
     // Mengatur tombol sesuai tahap dan kesiapan kamera
     function aturTombol() {
       tombolScan.disabled = tahap != 'nis' || sibuk;
-      input.disabled = tahap == 'wajah' || sibuk;
+      input.disabled = tahap == 'wajah' || tahap == 'hasil' || sibuk;
     }
 
     // Pesan informasi hangat selama proses berjalan
@@ -265,6 +290,15 @@
         detail.className = 'mt-2 fw-semibold';
         detail.textContent = data.nama + ' · Kelas ' + data.kelas + ' · ' + data.status.toUpperCase() + ' · ' + data.jam;
         hasil.appendChild(detail);
+      }
+    }
+
+    function updateCounter() {
+      if (tahap == 'wajah') {
+        counterPercobaan.textContent = 'Percobaan: ' + percobaan + '/' + maxPercobaan;
+        counterPercobaan.classList.remove('d-none');
+      } else {
+        counterPercobaan.classList.add('d-none');
       }
     }
 
@@ -367,6 +401,93 @@
       statusKamera.textContent = 'Menunggu verifikasi manual petugas.';
     }
 
+    function aturStatusKamera() {
+      var pesanError = [];
+      if (pesanErrorModel) {
+        pesanError.push('Model wajah gagal dimuat: ' + pesanErrorModel);
+      }
+      if (pesanErrorKamera) {
+        pesanError.push(pesanErrorKamera);
+      }
+      if (pesanError.length > 0) {
+        statusKamera.textContent = pesanError.join(' ');
+        return;
+      }
+
+      if (kameraSiap && siap) {
+        statusKamera.textContent = 'Kamera dan model siap. Input NIS siswa untuk memulai verifikasi wajah.';
+      } else if (kameraSiap) {
+        statusKamera.textContent = 'Kamera aktif. Model wajah sedang dimuat…';
+      } else if (prosesNyalakanKamera) {
+        statusKamera.textContent = 'Meminta izin kamera…';
+      } else if (siap) {
+        statusKamera.textContent = 'Model siap. Aktifkan kamera untuk memulai scan wajah.';
+      } else {
+        statusKamera.textContent = 'Memuat model wajah dan mengaktifkan kamera…';
+      }
+    }
+
+    function aturTombolKamera() {
+      tombolKamera.classList.toggle('d-none', kameraSiap);
+      tombolKamera.disabled = prosesNyalakanKamera !== null;
+    }
+
+    function pesanKesalahanKamera(error) {
+      if (!window.isSecureContext) {
+        return 'Kamera memerlukan HTTPS atau localhost (127.0.0.1).';
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return 'Browser ini tidak mendukung kamera. Gunakan Chrome atau Edge versi terbaru.';
+      }
+
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        return 'Izin kamera ditolak. Izinkan akses kamera untuk situs ini lalu tekan Coba Lagi.';
+      }
+      if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+        return 'Kamera tidak ditemukan. Periksa sambungan kamera lalu tekan Coba Lagi.';
+      }
+      if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+        return 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu tekan Coba Lagi.';
+      }
+
+      return error.message || 'Kamera tidak dapat diakses.';
+    }
+
+    function tungguVideoSiap() {
+      if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        return Promise.resolve();
+      }
+
+      return new Promise(function (resolve, reject) {
+        var timer = setTimeout(function () {
+          selesaiMenunggu(new Error('Kamera belum mengirimkan gambar video.'));
+        }, 10000);
+
+        function selesaiMenunggu(error) {
+          clearTimeout(timer);
+          video.removeEventListener('loadeddata', saatVideoSiap);
+          video.removeEventListener('error', saatVideoGagal);
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        }
+
+        function saatVideoSiap() {
+          selesaiMenunggu();
+        }
+
+        function saatVideoGagal() {
+          selesaiMenunggu(new Error('Gagal menerima gambar dari kamera.'));
+        }
+
+        video.addEventListener('loadeddata', saatVideoSiap, { once: true });
+        video.addEventListener('error', saatVideoGagal, { once: true });
+      });
+    }
+
     // Mengembalikan form ke input NIS, kamera tetap menyala
     function selesai() {
       clearTimeout(timerDeteksi);
@@ -374,6 +495,11 @@
       sibuk = false;
       tahap = 'nis';
       input.value = '';
+      urutanFrame = [];
+      kotakSebelumnya = null;
+      percobaan = 1;
+      updateCounter();
+      aturStatusKamera();
       aturTombol();
       fokus();
     }
@@ -385,57 +511,188 @@
       await faceapi.nets.faceRecognitionNet.loadFromUri(urlModel);
     }
 
-    // Menyalakan kamera sekali di awal dan tidak ditutup lagi antar scan
+    // Kamera dinyalakan saat halaman dibuka dan tetap aktif antar-scan.
     async function nyalakanKamera() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Kamera hanya bisa diakses lewat http://127.0.0.1 atau HTTPS.');
+      if (kameraSiap && video.srcObject) {
+        return;
       }
 
-      var stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 360, facingMode: 'user' },
-        audio: false
+      if (prosesNyalakanKamera) {
+        return prosesNyalakanKamera;
+      }
+
+      prosesNyalakanKamera = Promise.resolve().then(async function () {
+        var stream = null;
+        try {
+          pesanErrorKamera = '';
+          statusKamera.textContent = 'Meminta izin kamera…';
+          aturTombolKamera();
+
+          if (!window.isSecureContext) {
+            throw new Error('Kamera memerlukan HTTPS atau localhost (127.0.0.1).');
+          }
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Browser ini tidak mendukung kamera. Gunakan Chrome atau Edge versi terbaru.');
+          }
+
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 640 },
+              height: { ideal: 360 },
+              facingMode: { ideal: 'user' }
+            },
+            audio: false
+          });
+
+          video.srcObject = stream;
+          await video.play();
+          await tungguVideoSiap();
+
+          if (video.videoWidth === 0 || video.videoHeight === 0) {
+            throw new Error('Kamera belum menghasilkan gambar. Periksa izin dan sambungan kamera.');
+          }
+
+          overlay.width = video.videoWidth;
+          overlay.height = video.videoHeight;
+          kameraSiap = true;
+          pesanErrorKamera = '';
+
+          var videoTrack = stream.getVideoTracks()[0];
+          if (videoTrack) {
+            videoTrack.addEventListener('ended', function () {
+              if (video.srcObject !== stream) {
+                return;
+              }
+
+              kameraSiap = false;
+              video.srcObject = null;
+              pesanErrorKamera = 'Koneksi kamera terputus. Tekan Coba Lagi untuk menyambungkan kembali.';
+              aturTombolKamera();
+              aturStatusKamera();
+            }, { once: true });
+          }
+
+          aturStatusKamera();
+        } catch (error) {
+          if (stream) {
+            stream.getTracks().forEach(function (track) { track.stop(); });
+          }
+          if (video.srcObject === stream) {
+            video.srcObject = null;
+          }
+
+          kameraSiap = false;
+          pesanErrorKamera = pesanKesalahanKamera(error);
+          aturStatusKamera();
+          throw new Error(pesanErrorKamera);
+        }
+      }).finally(function () {
+        prosesNyalakanKamera = null;
+        aturTombolKamera();
       });
 
-      video.srcObject = stream;
-      await video.play();
-
-      overlay.width = video.videoWidth;
-      overlay.height = video.videoHeight;
+      return prosesNyalakanKamera;
     }
 
-    // Langkah 2 di browser: mencari wajah otomatis lalu mengirim descriptor ke server
-    function mulaiWajah(data) {
+    function bunyikanNotifikasi() {
+      try {
+        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          return;
+        }
+
+        var audio = new AudioContextClass();
+        var oscillator = audio.createOscillator();
+        var gain = audio.createGain();
+        oscillator.frequency.value = 880;
+        gain.gain.value = 0.08;
+        oscillator.connect(gain);
+        gain.connect(audio.destination);
+        oscillator.start();
+        oscillator.stop(audio.currentTime + 0.15);
+        oscillator.onended = function () { audio.close(); };
+      } catch (e) {
+        statusKamera.textContent = 'Absensi tersimpan. Notifikasi suara tidak tersedia.';
+      }
+    }
+
+    // Langkah 2: ambil beberapa frame yang lolos pemeriksaan kualitas dan konsistensi.
+    async function mulaiWajah(data) {
       tahap = 'wajah';
+      sibuk = false;
       aturTombol();
-      info('Hadapkan wajah ' + data.nama + ' (' + data.kelas + ') ke kamera. Mendeteksi otomatis…');
-      statusKamera.textContent = 'Mencari wajah…';
+      urutanFrame = [];
+      kotakSebelumnya = null;
+      percobaan = 1;
+      updateCounter();
+      info('Siswa: ' + data.nama + ' · NIS ' + data.nis + ' · Kelas ' + data.kelas + '. Hadapkan satu wajah ke kamera.');
+      statusKamera.textContent = 'Menyalakan kamera untuk verifikasi...';
+
+      try {
+        if (!kameraSiap) {
+          await nyalakanKamera();
+        }
+      } catch (e) {
+        tampilkan(false, 'Kamera tidak dapat diakses: ' + e.message);
+        selesai();
+        return;
+      }
+
       batasWaktu = Date.now() + 10000;
+      waktuMulaiFrame = Date.now();
       deteksiWajah();
     }
 
-    // Mencoba deteksi tiap setengah detik sampai maksimal 10 detik
+    // Mengambil lima frame dalam sekitar satu detik sebelum meminta pencocokan server.
     async function deteksiWajah() {
       if (tahap != 'wajah' || sibuk) {
         return;
       }
 
       try {
-        var deteksi = await faceapi.detectSingleFace(video, new faceapi.SsdMobilenetv1Options(opsiDetektor))
+        var deteksi = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options(opsiDetektor))
           .withFaceLandmarks()
-          .withFaceDescriptor();
+          .withFaceDescriptors();
 
         if (tahap != 'wajah' || sibuk) {
           return;
         }
 
-        gambarKotak(deteksi);
+        var kualitas = window.AttendanceFaceQuality.inspect(video, deteksi);
+        gambarKotak(kualitas.valid ? kualitas.detection : (deteksi.length === 1 ? deteksi[0] : null));
 
-        if (deteksi) {
-          sibuk = true;
-          aturTombol();
-          statusKamera.textContent = 'Wajah terdeteksi, mencocokkan di server...';
-          kirimWajah(Array.from(deteksi.descriptor));
-          return;
+        if (!kualitas.valid) {
+          urutanFrame = [];
+          kotakSebelumnya = null;
+          statusKamera.textContent = kualitas.message;
+        } else if (!window.AttendanceFaceQuality.isStable(
+          kotakSebelumnya,
+          kualitas.box,
+          video.videoWidth,
+          video.videoHeight
+        )) {
+          urutanFrame = [];
+          kotakSebelumnya = kualitas.box;
+          statusKamera.textContent = 'Tahan posisi wajah agar stabil.';
+        } else {
+          kotakSebelumnya = kualitas.box;
+          urutanFrame.push(Array.from(kualitas.detection.descriptor));
+          if (urutanFrame.length > jumlahFrameVerifikasi) {
+            urutanFrame.shift();
+          }
+
+          if (
+            urutanFrame.length >= jumlahFrameVerifikasi
+            && Date.now() - waktuMulaiFrame >= 1000
+          ) {
+            sibuk = true;
+            aturTombol();
+            statusKamera.textContent = 'Mencocokkan beberapa frame dengan data siswa...';
+            kirimWajah(urutanFrame.slice());
+            return;
+          }
+
+          statusKamera.textContent = 'Frame konsisten: ' + urutanFrame.length + '/' + jumlahFrameVerifikasi;
         }
       } catch (e) {
         tampilkan(false, 'Gagal mendeteksi wajah: ' + e.message);
@@ -444,17 +701,18 @@
       }
 
       if (Date.now() >= batasWaktu) {
-        tampilkan(false, 'Wajah tidak terdeteksi dalam 10 detik. Pastikan wajah terlihat penuh dan cahaya cukup, lalu scan ulang.');
-        statusKamera.textContent = 'Wajah tidak terdeteksi.';
+        var pesanGagal = 'Verifikasi wajah tidak selesai dalam 10 detik. Pastikan wajah terdeteksi stabil lalu scan ulang.';
+        tampilkan(false, pesanGagal);
+        statusKamera.textContent = pesanGagal;
         selesai();
         return;
       }
 
-      timerDeteksi = setTimeout(deteksiWajah, 500);
+      timerDeteksi = setTimeout(deteksiWajah, intervalFrame);
     }
 
-    // Mengirim descriptor ke server, keputusan cocok atau tidak ada di PHP
-    async function kirimWajah(descriptor) {
+    // Mengirim rangkaian descriptor; server mencocokkan setiap frame dengan sampel siswa.
+    async function kirimWajah(descriptors) {
       sibuk = true;
       aturTombol();
 
@@ -466,7 +724,7 @@
             'Content-Type': 'application/json',
             'Accept': 'application/json'
           },
-          body: JSON.stringify({ descriptor: descriptor })
+          body: JSON.stringify({ descriptors: descriptors })
         });
 
         var data = await res.json().catch(function () { return null; });
@@ -494,16 +752,30 @@
           tampilkan(true, data.pesan + ' Jarak wajah ' + data.jarak + '.', data);
           perbaruiTerakhir(data);
           statusKamera.textContent = 'Berhasil: ' + data.nama;
-          selesai();
+          bunyikanNotifikasi();
+          tahap = 'hasil';
+          sibuk = true;
+          aturTombol();
+          timerDeteksi = setTimeout(selesai, 2500);
           return;
         }
 
         tampilkan(false, data.pesan);
-        statusKamera.textContent = 'Wajah tidak cocok.';
+        if (data.locked) {
+          statusKamera.textContent = 'Sesi NIS dikunci sementara setelah batas percobaan gagal.';
+          selesai();
+          return;
+        }
+
+        statusKamera.textContent = 'Wajah tidak cocok. Sisa percobaan: ' + (data.percobaan_tersisa || 0) + '.';
+        percobaan = maxPercobaan - (data.percobaan_tersisa || 0);
+        updateCounter();
+        urutanFrame = [];
+        kotakSebelumnya = null;
         sibuk = false;
         aturTombol();
         batasWaktu = Date.now() + 10000;
-        timerDeteksi = setTimeout(deteksiWajah, 500);
+        timerDeteksi = setTimeout(deteksiWajah, intervalFrame);
       } catch (e) {
         tampilkan(false, 'Gagal terhubung ke server. Periksa koneksi lalu coba lagi.');
         selesai();
@@ -569,6 +841,12 @@
       aksiManual.classList.add('d-none');
       panelManual.classList.remove('d-none');
       alasanManual.focus();
+    });
+
+    tombolKamera.addEventListener('click', function () {
+      nyalakanKamera().catch(function (error) {
+        statusKamera.textContent = error.message;
+      });
     });
 
     document.getElementById('tombolManual').addEventListener('click', kirimManual);
@@ -680,19 +958,21 @@
       }
     });
 
-    // Urutan persiapan: model dulu, lalu kamera, baru scan wajah bisa dipakai
-    (async function () {
-      try {
-        statusKamera.textContent = 'Memuat model wajah…';
-        await muatModel();
-        statusKamera.textContent = 'Menyalakan kamera…';
-        await nyalakanKamera();
+    statusKamera.textContent = 'Memuat model wajah dan mengaktifkan kamera…';
+    muatModel()
+      .then(function () {
         siap = true;
-        statusKamera.textContent = 'Kamera siap. Input NIS siswa untuk memulai verifikasi wajah.';
-      } catch (e) {
-        statusKamera.textContent = 'Kamera/model wajah gagal dimuat: ' + e.message;
-      }
-    })();
+        pesanErrorModel = '';
+        aturStatusKamera();
+      })
+      .catch(function (error) {
+        pesanErrorModel = error.message;
+        aturStatusKamera();
+      });
+
+    nyalakanKamera().catch(function (error) {
+      statusKamera.textContent = error.message;
+    });
   });
 </script>
 @endpush

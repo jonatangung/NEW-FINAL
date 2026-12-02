@@ -26,6 +26,7 @@ class FaceEnrollmentController extends Controller
             $kelas = Kelas::find($request->class_id);
             $siswa = Student::where('class_id', $kelas->id)
                 ->withCount('faceSamples')
+                ->withMax('faceSamples', 'created_at')
                 ->orderBy('name')
                 ->get();
         }
@@ -37,6 +38,7 @@ class FaceEnrollmentController extends Controller
     public function edit(Student $student)
     {
         $jumlahSampel = $student->faceSamples()->count();
+        $student->setAttribute('face_samples_max_created_at', $student->faceSamples()->max('created_at'));
 
         return view('admin.face-enrollment.enroll', compact('student', 'jumlahSampel'));
     }
@@ -44,16 +46,26 @@ class FaceEnrollmentController extends Controller
     // Menyimpan descriptor wajah dari browser, data lama ditimpa saat daftar ulang
     public function update(Request $request, Student $student)
     {
-        $request->validate([
-            'sampel' => 'required|array|min:3|max:5',
-            'sampel.*' => 'array|size:128',
-            'sampel.*.*' => 'numeric',
+        $validated = $request->validate([
+            'sampel' => ['required', 'array', 'min:3', 'max:5'],
+            'sampel.*' => ['required', 'array', 'size:128'],
+            'sampel.*.*' => ['required', 'numeric', 'between:-2,2'],
         ]);
 
-        DB::transaction(function () use ($request, $student) {
+        foreach ($validated['sampel'] as $descriptor) {
+            foreach ($descriptor as $coordinate) {
+                if (! is_finite((float) $coordinate)) {
+                    return response()->json([
+                        'message' => 'Descriptor wajah berisi angka yang tidak valid.',
+                    ], 422);
+                }
+            }
+        }
+
+        DB::transaction(function () use ($validated, $student) {
             $student->faceSamples()->delete();
 
-            foreach (array_values($request->sampel) as $urut => $descriptor) {
+            foreach (array_values($validated['sampel']) as $urut => $descriptor) {
                 StudentFaceSample::create([
                     'student_id' => $student->id,
                     'urut' => $urut,
@@ -64,7 +76,7 @@ class FaceEnrollmentController extends Controller
 
         return response()->json([
             'sukses' => true,
-            'pesan' => 'Data wajah '.$student->name.' tersimpan ('.count($request->sampel).' sampel).',
+            'pesan' => 'Data wajah '.$student->name.' tersimpan ('.count($validated['sampel']).' sampel).',
             'kembali' => route('admin.face-enrollment.index', ['class_id' => $student->class_id]),
         ]);
     }

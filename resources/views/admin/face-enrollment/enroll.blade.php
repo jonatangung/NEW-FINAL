@@ -119,6 +119,7 @@
 
 @push('scripts')
 <script src="{{ asset('face-api/face-api.js') }}"></script>
+<script src="{{ asset('face-api/face-quality.js') }}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var video = document.getElementById('video');
@@ -133,6 +134,8 @@
     var sampel = [];
     var siap = false;
     var sibuk = false;
+    var kualitasSaatIni = false;
+    var timerPantau = null;
 
     // Detektor yang sama dipakai di pendaftaran dan scan station
     var opsiDetektor = { minConfidence: 0.5 };
@@ -145,7 +148,7 @@
 
     // Mengatur tombol sesuai jumlah sampel dan kesiapan model
     function aturTombol() {
-      tombolSampel.disabled = !siap || sibuk || sampel.length >= 5;
+      tombolSampel.disabled = !siap || sibuk || !kualitasSaatIni || sampel.length >= 5;
       tombolSimpan.disabled = !siap || sibuk || sampel.length < 3;
       document.getElementById('jumlahSampel').textContent = sampel.length;
     }
@@ -211,6 +214,30 @@
       ctx.strokeRect(kotak.x, kotak.y, kotak.width, kotak.height);
     }
 
+    async function pantauWajah() {
+      if (!siap || sibuk) {
+        return;
+      }
+
+      try {
+        var deteksi = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options(opsiDetektor))
+          .withFaceLandmarks()
+          .withFaceDescriptors();
+        var kualitas = window.AttendanceFaceQuality.inspect(video, deteksi);
+
+        kualitasSaatIni = kualitas.valid;
+        gambarKotak(kualitas.valid ? kualitas.detection : (deteksi.length === 1 ? deteksi[0] : null));
+        tulis(kualitas.message, kualitas.valid ? 'info' : 'warning');
+      } catch (e) {
+        kualitasSaatIni = false;
+        gambarKotak(null);
+        tulis('Gagal memeriksa kualitas kamera: ' + e.message, 'danger');
+      } finally {
+        aturTombol();
+        timerPantau = setTimeout(pantauWajah, 300);
+      }
+    }
+
     // Mengambil satu descriptor wajah lalu menambahkannya ke daftar sampel
     async function ambilSampel() {
       if (sampel.length >= 5) {
@@ -219,22 +246,24 @@
       }
 
       sibuk = true;
+      kualitasSaatIni = false;
+      clearTimeout(timerPantau);
       aturTombol();
-      tulis('Mendeteksi wajah…', 'secondary');
+      tulis('Memeriksa wajah dan kualitas gambar…', 'secondary');
 
       try {
-        var deteksi = await faceapi.detectSingleFace(video, new faceapi.SsdMobilenetv1Options(opsiDetektor))
+        var deteksi = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options(opsiDetektor))
           .withFaceLandmarks()
-          .withFaceDescriptor();
+          .withFaceDescriptors();
+        var kualitas = window.AttendanceFaceQuality.inspect(video, deteksi);
+        gambarKotak(kualitas.valid ? kualitas.detection : (deteksi.length === 1 ? deteksi[0] : null));
 
-        gambarKotak(deteksi);
-
-        if (!deteksi) {
-          tulis('Wajah tidak terdeteksi. Pastikan wajah terlihat penuh dan cahaya cukup, lalu coba lagi.', 'danger');
+        if (!kualitas.valid) {
+          tulis(kualitas.message, 'danger');
           return;
         }
 
-        var angka = Array.from(deteksi.descriptor);
+        var angka = Array.from(kualitas.detection.descriptor);
 
         if (angka.length != 128) {
           tulis('Descriptor tidak valid (' + angka.length + ' angka). Coba ambil ulang.', 'danger');
@@ -249,6 +278,7 @@
       } finally {
         sibuk = false;
         aturTombol();
+        timerPantau = setTimeout(pantauWajah, 300);
       }
     }
 
@@ -320,7 +350,8 @@
         await nyalakanKamera();
         siap = true;
         aturTombol();
-        tulis('Siap. Hadapkan wajah siswa ke kamera lalu klik Ambil Sampel.', 'info');
+        tulis('Kamera aktif. Posisikan wajah hingga terdeteksi jelas, lalu ambil 3–5 sampel dengan sudut sedikit berbeda.', 'info');
+        pantauWajah();
       } catch (e) {
         tulis('Tidak bisa menyiapkan wajah: ' + e.message, 'danger');
         aturTombol();

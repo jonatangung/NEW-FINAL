@@ -103,6 +103,95 @@ class AdminMasterDataTest extends TestCase
         $this->assertSame('0.45', Setting::get('face_threshold'));
     }
 
+    public function test_petugas_dapat_melihat_pengaturan_batas_scan(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+
+        $this->actingAs($petugas)
+            ->get(route('staff.settings.scan-limit.edit'))
+            ->assertOk()
+            ->assertViewHas('batasScan', '09:00');
+    }
+
+    public function test_menu_pengaturan_petugas_membuka_halaman_batas_scan(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+
+        $this->actingAs($petugas)
+            ->get(route('staff.settings.index'))
+            ->assertRedirect(route('staff.settings.scan-limit.edit'));
+    }
+
+    public function test_menu_pengaturan_admin_membuka_pengaturan_lengkap(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('staff.settings.index'))
+            ->assertRedirect(route('admin.settings.edit'));
+    }
+
+    public function test_petugas_hanya_dapat_mengubah_batas_scan(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+        Setting::set('face_threshold', '0.55');
+
+        $response = $this->actingAs($petugas)->put(route('staff.settings.scan-limit.update'), [
+            'batas_scan' => '10:30',
+            'face_threshold' => '1.50',
+        ]);
+
+        $response->assertRedirect(route('staff.settings.scan-limit.edit'));
+        Setting::flushCache();
+        $this->assertDatabaseHas('settings', ['key' => 'batas_scan', 'value' => '10:30']);
+        $this->assertSame('0.55', Setting::get('face_threshold'));
+    }
+
+    public function test_batas_scan_sebelum_batas_terlambat_ditolak(): void
+    {
+        $petugas = User::factory()->role('petugas')->create();
+        Setting::set('batas_scan', '09:00');
+        Setting::set('batas_terlambat', '07:15');
+
+        $response = $this->actingAs($petugas)->put(route('staff.settings.scan-limit.update'), [
+            'batas_scan' => '07:14',
+        ]);
+
+        $response->assertSessionHasErrors('batas_scan');
+        $this->assertSame(
+            'Batas scan harus sama dengan atau setelah batas terlambat.',
+            session('errors')->get('batas_scan')[0]
+        );
+        Setting::flushCache();
+        $this->assertSame('09:00', Setting::get('batas_scan'));
+    }
+
+    public function test_guru_dilarang_mengubah_batas_scan(): void
+    {
+        Setting::set('batas_scan', '09:00');
+
+        $this->actingAs($this->guru)
+            ->put(route('staff.settings.scan-limit.update'), ['batas_scan' => '10:30'])
+            ->assertForbidden();
+
+        Setting::flushCache();
+        $this->assertSame('09:00', Setting::get('batas_scan'));
+    }
+
+    public function test_batas_waktu_pengaturan_harus_berurutan(): void
+    {
+        $response = $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'jam_masuk' => '07:30',
+            'batas_terlambat' => '07:15',
+            'batas_scan' => '09:00',
+            'alpha_cutoff_time' => '15:00',
+            'hari_sekolah' => '1-5',
+            'face_threshold' => '0.55',
+            'max_percobaan_wajah' => '5',
+        ]);
+
+        $response->assertSessionHasErrors('batas_terlambat');
+        $this->assertDatabaseMissing('settings', ['key' => 'jam_masuk', 'value' => '07:30']);
+    }
+
     public function test_import_siswa_dari_file(): void
     {
         $csv = "nis,name,class_name\n"

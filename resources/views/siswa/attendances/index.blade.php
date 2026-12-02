@@ -24,7 +24,8 @@
           <input type="month" name="bulan" value="{{ $bulan }}" class="form-control form-control-sm">
         </div>
         <div class="col-md-2 d-flex align-items-end">
-          <button class="btn btn-primary btn-sm" type="submit">Lihat</button>
+          <button class="btn btn-primary btn-sm me-1" type="submit">Lihat</button>
+          <a href="{{ route('siswa.attendances.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
         </div>
       </form>
 

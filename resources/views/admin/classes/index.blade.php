@@ -44,7 +44,7 @@
               <td>{{ $kelas->students_count }}</td>
               @if (auth()->user()->hasRole('admin'))
                 <td class="text-end">
-                  <a href="{{ route('admin.classes.edit', $kelas) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                  <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditKelas{{ $kelas->id }}"><i class="bi bi-pencil"></i></button>
                   <form method="POST" action="{{ route('admin.classes.destroy', $kelas) }}" class="d-inline" onsubmit="return confirm('Hapus kelas ini?')">
                     @csrf
                     @method('DELETE')
@@ -62,27 +62,50 @@
   </div>
 </section>
 
-<div class="modal fade" id="modalTambahKelas" tabindex="-1" aria-labelledby="modalTambahKelasLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <div>
-          <h5 class="modal-title" id="modalTambahKelasLabel"><i class="bi bi-door-closed text-primary me-2"></i>Tambah Kelas</h5>
-          <p class="modal-subtitle">Isi data kelas baru di bawah ini.</p>
+@if (auth()->user()->hasRole('admin'))
+  <div class="modal fade" id="modalTambahKelas" tabindex="-1" aria-labelledby="modalTambahKelasLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="modalTambahKelasLabel"><i class="bi bi-building text-primary me-2"></i>Tambah Kelas</h5>
+            <p class="modal-subtitle">Isi data kelas baru di bawah ini.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-      </div>
-      <div class="modal-body">
-        @include('admin.classes._form', ['kelas' => new \App\Models\Kelas, 'inModal' => true])
+        <div class="modal-body">
+          @include('admin.classes._form', ['kelas' => new \App\Models\Kelas, 'inModal' => true, 'idPrefix' => 'add_'])
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-@if ($errors->any() && session()->hasOldInput())
+  @foreach ($classes as $kelas)
+    <div class="modal fade" id="modalEditKelas{{ $kelas->id }}" tabindex="-1" aria-labelledby="modalEditKelasLabel{{ $kelas->id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title" id="modalEditKelasLabel{{ $kelas->id }}"><i class="bi bi-building text-primary me-2"></i>Edit Kelas</h5>
+              <p class="modal-subtitle">Ubah data kelas di bawah ini.</p>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+          <div class="modal-body">
+            @include('admin.classes._form', ['kelas' => $kelas, 'inModal' => true, 'idPrefix' => 'edit_'.$kelas->id.'_'])
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
+@endif
+
+@if ($errors->any() && old('_form'))
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalTambahKelas')).show();
+    var f = @json(old('_form'));
+    var id = f === 'add_' ? 'modalTambahKelas' : (f.startsWith('edit_') ? 'modalEditKelas' + f.replace('edit_','').replace(/_$/,'') : null);
+    if (id && document.getElementById(id)) bootstrap.Modal.getOrCreateInstance(document.getElementById(id)).show();
   });
 </script>
 @endif
